@@ -1,0 +1,68 @@
+# Repo rules for the FAKE merchants in samples/. Real rules belong in
+# $AYIN_DATA_DIR/merchant_rules.toml, which is checked first and replaces
+# any repo rule with the same name.
+#
+# Each [[rule]]:
+#   name      canonical entity name (required)
+#   category  e.g. groceries, income (required)
+#   kind      'merchant' (default) or 'counterparty'
+#   keywords  whole-word phrases; accents, case, digits and punctuation
+#             are normalized away, so write them however you like
+#   regex     Python regexes matched against the NORMALIZED text
+#             (uppercase letters and single spaces only)
+#
+# Precedence: user rules beat repo rules; within a file the longest match
+# wins; two different entities tying on length is reported as a conflict.
+
+[[rule]]
+name = "Café de la Place"
+category = "cafe"
+keywords = ["Café de la Place"]
+
+[[rule]]
+name = "Épicerie El Fjer"
+category = "groceries"
+keywords = ["Épicerie El Fjer"]
+
+[[rule]]
+name = "Carrefour Market"
+category = "groceries"
+keywords = ["Carrefour"]
+
+[[rule]]
+name = "Carrefour Express"
+category = "convenience"
+keywords = ["Carrefour Express"]
+regex = ["^CARREFOUR EXP(RESS)?\\b"]
+
+[[rule]]
+name = "Pharmacie Ibn Khaldoun"
+category = "health"
+keywords = ["Pharmacie Ibn Khaldoun"]
+
+[[rule]]
+name = "Boulangerie Dar Ejja"
+category = "groceries"
+keywords = ["Dar Ejja"]
+
+[[rule]]
+name = "Restaurant Le Baroque"
+category = "restaurants"
+keywords = ["Baroque"]
+
+[[rule]]
+name = "Station Service Agil"
+category = "fuel"
+keywords = ["Agil"]
+
+[[rule]]
+name = "Employer"
+kind = "counterparty"
+category = "income"
+keywords = ["Salaire"]
+
+[[rule]]
+name = "Landlord"
+kind = "counterparty"
+category = "housing"
+keywords = ["Loyer"]

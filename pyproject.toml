@@ -17,6 +17,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 ayin = ["schema.sql"]
+"ayin.merchants" = ["default_rules.toml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

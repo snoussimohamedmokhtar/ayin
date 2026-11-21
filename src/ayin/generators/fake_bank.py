@@ -30,6 +30,28 @@ MERCHANTS = [
     "Station Service Agil",
 ]
 
+# Fixed (not random) rows so merchant-matching tests can rely on them:
+# messy spellings of known merchants (case, accents, store numbers,
+# punctuation), a specific-vs-general pair (Carrefour Express vs Carrefour),
+# and two merchants that deliberately have no rule.
+VARIANT_ROWS = [
+    (2, "CAFE DE LA PLACE", -4_500),
+    (3, "Cafe de la Place 12", -6_000),
+    (4, "EPICERIE EL-FJER", -23_100),
+    (6, "Épicerie El Fjer #03", -18_750),
+    (7, "CARREFOUR MARKET 0231", -54_300),
+    (8, "Carrefour Market #12", -31_200),
+    (9, "Carrefour Express Lac", -12_900),
+    (11, "CARREFOUR EXPRESS 07", -8_400),
+    (12, "STATION AGIL 0042", -60_000),
+    (13, "PHARMACIE IBN KHALDOUN 2", -15_600),
+    (14, "Librairie Al Kitab", -35_000),
+    (16, "LIBRAIRIE AL-KITAB 5", -22_000),
+    (21, "Kiosque Lac 2", -2_500),
+    (22, "KIOSQUE LAC 2", -3_000),
+    (23, "Kiosque Lac 2", -2_000),
+]
+
 
 @dataclass
 class Txn:
@@ -73,6 +95,9 @@ def _generate_transactions() -> list[Txn]:
     twin_merchant, twin_amount = MERCHANTS[0], -12_500
     txns.append(Txn(date(YEAR, MONTH, 10), next_ref(), twin_merchant, twin_amount))
     txns.append(Txn(date(YEAR, MONTH, 10), next_ref(), twin_merchant, twin_amount))
+
+    for day_num, description, amount_minor in VARIANT_ROWS:
+        txns.append(Txn(date(YEAR, MONTH, day_num), next_ref(), description, amount_minor))
 
     return txns
 
