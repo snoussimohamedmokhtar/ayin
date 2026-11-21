@@ -1,0 +1,100 @@
+-- Ayin unified events schema.
+-- All connectors write into `events`. Numbers are computed by code
+-- (SQL/pandas), never by the LLM.
+
+PRAGMA foreign_keys = ON;
+
+-- One row per imported source file. Lets us detect re-imports (same file
+-- hash + parser) and trace every event back to the file/parser that
+-- produced it.
+CREATE TABLE IF NOT EXISTS import_batches (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    source          TEXT    NOT NULL,   -- e.g. 'bank_csv'
+    profile         TEXT    NOT NULL,   -- bank/connector profile name, e.g. 'biat_tn'
+    parser_version  TEXT    NOT NULL,   -- connector code version, for re-parse decisions
+    file_path       TEXT    NOT NULL,   -- path as given at import time (outside repo)
+    file_hash       TEXT    NOT NULL,   -- sha256 of file contents
+    row_count       INTEGER,
+    imported_at     TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_import_batches_file
+    ON import_batches(file_hash, profile);
+
+CREATE TABLE IF NOT EXISTS events (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+
+    -- When. ts is local wall-clock time, no offset baked in
+    -- (e.g. '2026-11-21T00:00:00'); tz_offset carries the offset
+    -- (e.g. '+01:00') that applied at that instant. ts_utc is the
+    -- same instant converted to UTC (ISO 8601, 'Z' suffixed) and is
+    -- what all sorting and indexing uses, so comparisons are never
+    -- skewed by DST or per-row offset differences. ts_precision
+    -- records how much of that we actually know, since bank CSVs
+    -- are day-only.
+    ts              TEXT    NOT NULL,
+    tz_offset       TEXT    NOT NULL,
+    ts_utc          TEXT    NOT NULL,
+    ts_precision    TEXT    NOT NULL DEFAULT 'day'
+                        CHECK (ts_precision IN ('day', 'second')),
+
+    -- Where it came from / what it is.
+    source          TEXT    NOT NULL,  -- e.g. 'bank_csv', 'winlog', 'chat_export'
+    type            TEXT    NOT NULL,  -- e.g. 'transaction', 'login', 'message'
+
+    -- Monetary value: integer minor units + currency, never float, so
+    -- e.g. TND (3 decimals) and EUR (2 decimals) both stay exact.
+    amount_minor    INTEGER,
+    currency        TEXT,               -- ISO 4217, e.g. 'TND', 'EUR'
+
+    -- Non-money numeric value (duration, count, reading, ...).
+    value           REAL,
+    unit            TEXT,               -- e.g. 'minutes', 'kWh', 'count'
+
+    text            TEXT,               -- human-readable description/snippet
+    metadata        TEXT    NOT NULL DEFAULT '{}',  -- connector-specific JSON
+
+    -- Dedup / provenance. dedup_key must be unique per source file (it
+    -- includes a per-file occurrence counter or a bank reference id) so
+    -- two identical same-day transactions are NOT collapsed into one.
+    dedup_key       TEXT    NOT NULL,
+    source_file     TEXT    NOT NULL,   -- file path/name the row came from
+    source_line     INTEGER,            -- 1-based line number within that file
+    import_batch_id INTEGER REFERENCES import_batches(id),
+
+    created_at      TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+
+    CHECK (
+        (amount_minor IS NULL OR currency IS NOT NULL)
+    )
+);
+
+CREATE INDEX IF NOT EXISTS idx_events_ts_utc ON events(ts_utc);
+CREATE INDEX IF NOT EXISTS idx_events_source ON events(source);
+CREATE INDEX IF NOT EXISTS idx_events_type   ON events(type);
+
+-- Dedup is scoped to (source, dedup_key): the key itself is only promised
+-- unique within the file/source it was computed from.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_events_dedup
+    ON events(source, dedup_key);
+
+-- --- Ontology (designed now, implemented in a later step alongside a
+-- merchant normalizer). Not yet written to by any connector. ---
+
+CREATE TABLE IF NOT EXISTS entities (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind            TEXT    NOT NULL,   -- e.g. 'merchant', 'person', 'account', 'device'
+    canonical_name  TEXT    NOT NULL,
+    metadata        TEXT    NOT NULL DEFAULT '{}',
+    created_at      TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_entities_kind_name
+    ON entities(kind, canonical_name);
+
+CREATE TABLE IF NOT EXISTS event_entities (
+    event_id        INTEGER NOT NULL REFERENCES events(id),
+    entity_id       INTEGER NOT NULL REFERENCES entities(id),
+    role            TEXT    NOT NULL,   -- e.g. 'merchant', 'counterparty', 'actor'
+    PRIMARY KEY (event_id, entity_id, role)
+);
