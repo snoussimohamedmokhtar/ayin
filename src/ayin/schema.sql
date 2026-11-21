@@ -78,13 +78,13 @@ CREATE INDEX IF NOT EXISTS idx_events_type   ON events(type);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_events_dedup
     ON events(source, dedup_key);
 
--- --- Ontology (designed now, implemented in a later step alongside a
--- merchant normalizer). Not yet written to by any connector. ---
+-- --- Ontology: entities and their links to events. ---
 
 CREATE TABLE IF NOT EXISTS entities (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
-    kind            TEXT    NOT NULL,   -- e.g. 'merchant', 'person', 'account', 'device'
+    kind            TEXT    NOT NULL,   -- e.g. 'merchant', 'counterparty', 'person', 'device'
     canonical_name  TEXT    NOT NULL,
+    category        TEXT,               -- e.g. 'groceries', 'income'; NULL if not applicable
     metadata        TEXT    NOT NULL DEFAULT '{}',
     created_at      TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
@@ -96,5 +96,18 @@ CREATE TABLE IF NOT EXISTS event_entities (
     event_id        INTEGER NOT NULL REFERENCES events(id),
     entity_id       INTEGER NOT NULL REFERENCES entities(id),
     role            TEXT    NOT NULL,   -- e.g. 'merchant', 'counterparty', 'actor'
+    -- How the link was made. Rule links are recomputed on every linking
+    -- run; manual links are never touched by automation; llm links are
+    -- suggestions and must stay distinguishable from rule matches.
+    method          TEXT    NOT NULL CHECK (method IN ('rule', 'manual', 'llm')),
+    detail          TEXT,               -- why, e.g. 'keyword:CARREFOUR'
     PRIMARY KEY (event_id, entity_id, role)
 );
+
+-- At most one merchant and at most one counterparty per event. Other
+-- roles (e.g. chat recipients) may legitimately have several entities.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_event_entities_one_per_role
+    ON event_entities(event_id, role) WHERE role IN ('merchant', 'counterparty');
+
+CREATE INDEX IF NOT EXISTS idx_event_entities_entity
+    ON event_entities(entity_id);
