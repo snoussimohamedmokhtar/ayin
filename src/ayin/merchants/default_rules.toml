@@ -56,6 +56,27 @@ category = "fuel"
 keywords = ["Agil"]
 
 [[rule]]
+name = "StreamFlix"
+category = "subscriptions"
+keywords = ["Streamflix"]
+
+[[rule]]
+name = "Hammam El Bey"
+category = "personal_care"
+keywords = ["Hammam El Bey"]
+
+[[rule]]
+name = "Meubles Carthage"
+category = "home"
+keywords = ["Meubles Carthage"]
+
+[[rule]]
+name = "Savings Account"
+kind = "counterparty"
+category = "transfer"
+keywords = ["Virement Épargne"]
+
+[[rule]]
 name = "Employer"
 kind = "counterparty"
 category = "income"

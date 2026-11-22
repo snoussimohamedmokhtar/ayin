@@ -2,8 +2,13 @@ import sqlite3
 
 import pytest
 
+from ayin.analysis.data import Txn, load_transactions
 from ayin.config import DATA_DIR_ENV
+from ayin.connectors.csv_bank import import_csv
+from ayin.connectors.profiles.fake_bank_tn import PROFILE
 from ayin.db import get_connection, init_schema
+from ayin.generators.fake_bank_year import generate_year
+from ayin.merchants.linker import link_entities
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -21,3 +26,21 @@ def db_conn(tmp_path) -> sqlite3.Connection:
     init_schema(conn)
     yield conn
     conn.close()
+
+
+@pytest.fixture(scope="session")
+def year_db(tmp_path_factory) -> sqlite3.Connection:
+    """The 12-month fake dataset, imported and linked. Read-only: don't mutate."""
+    out = tmp_path_factory.mktemp("bank_year")
+    conn = get_connection(str(out / "year.db"))
+    init_schema(conn)
+    for path in generate_year(out):
+        import_csv(conn, path, PROFILE)
+    link_entities(conn)
+    yield conn
+    conn.close()
+
+
+@pytest.fixture(scope="session")
+def year_txns(year_db) -> list[Txn]:
+    return load_transactions(year_db)
