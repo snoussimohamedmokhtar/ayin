@@ -111,3 +111,48 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_event_entities_one_per_role
 
 CREATE INDEX IF NOT EXISTS idx_event_entities_entity
     ON event_entities(entity_id);
+
+-- --- Analysis results: findings persisted as reviewable insights. ---
+
+-- One row per `ayin analyze` run. The latest run defines which insights are
+-- "current"; older ones stay (with their status) but are hidden by default.
+CREATE TABLE IF NOT EXISTS analysis_runs (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    as_of           TEXT    NOT NULL,   -- local date the analysis was made "as of"
+    ran_at          TEXT    NOT NULL,
+    data_start      TEXT,               -- first / last transaction day analysed
+    data_end        TEXT,
+    txn_count       INTEGER NOT NULL,
+    finding_count   INTEGER NOT NULL
+);
+
+-- One row per distinct finding fingerprint. Re-running analysis refreshes
+-- payload/last_seen but never status or note: a dismissed insight stays dismissed.
+CREATE TABLE IF NOT EXISTS insights (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    fingerprint     TEXT    NOT NULL UNIQUE,
+    type            TEXT    NOT NULL,   -- finding type, e.g. 'anomaly'
+    currency        TEXT,
+    period_start    TEXT    NOT NULL,
+    period_end      TEXT    NOT NULL,
+    payload         TEXT    NOT NULL,   -- JSON: {numbers, summary, assumptions}
+    status          TEXT    NOT NULL DEFAULT 'new'
+                        CHECK (status IN ('new', 'accepted', 'dismissed')),
+    note            TEXT,
+    first_seen      TEXT    NOT NULL,
+    last_seen       TEXT    NOT NULL,
+    updated_at      TEXT    NOT NULL,   -- content, status or note last changed
+    last_run_id     INTEGER NOT NULL REFERENCES analysis_runs(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_insights_period ON insights(period_start);
+
+-- Evidence as (source, dedup_key): these survive rebuilding the events table,
+-- unlike autoincrement event ids. Deliberately no FK to events; join through
+-- the unique (source, dedup_key) index when the events are needed.
+CREATE TABLE IF NOT EXISTS insight_evidence (
+    insight_id      INTEGER NOT NULL REFERENCES insights(id) ON DELETE CASCADE,
+    source          TEXT    NOT NULL,
+    dedup_key       TEXT    NOT NULL,
+    PRIMARY KEY (insight_id, source, dedup_key)
+);
