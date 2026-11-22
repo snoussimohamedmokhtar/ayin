@@ -9,7 +9,9 @@ COMMITTED = Path(__file__).resolve().parents[1] / "samples" / "bank_year"
 def test_committed_samples_match_the_generator(tmp_path):
     for generated in year.generate_year(tmp_path):
         committed = COMMITTED / generated.name
-        assert committed.read_bytes() == generated.read_bytes(), (
+        # Compare lines, not bytes: git may rewrite line endings on checkout.
+        committed_lines = committed.read_text(encoding="utf-8").splitlines()
+        assert committed_lines == generated.read_text(encoding="utf-8").splitlines(), (
             f"{committed.name} is stale: run python -m ayin.generators.fake_bank_year"
         )
 
