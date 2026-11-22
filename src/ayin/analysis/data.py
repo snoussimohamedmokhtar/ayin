@@ -71,6 +71,18 @@ def load_transactions(conn: sqlite3.Connection) -> list[Txn]:
     ]
 
 
+def is_transfer(txn: Txn) -> bool:
+    return txn.category == TRANSFER_CATEGORY
+
+
+def is_income(txn: Txn) -> bool:
+    """Income is the 'income' category plus uncategorized inflows; a positive
+    amount in any other category is a refund and reduces that category's spending."""
+    return txn.category == INCOME_CATEGORY or (
+        txn.category == UNCATEGORIZED and txn.amount_minor > 0
+    )
+
+
 def data_coverage(txns: list[Txn]) -> Period:
     days = [txn.day for txn in txns]
     return Period(min(days), max(days))
