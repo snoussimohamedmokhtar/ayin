@@ -7,6 +7,8 @@ from pathlib import Path
 
 DATA_DIR_ENV = "AYIN_DATA_DIR"
 USER_MERCHANT_RULES_FILE = "merchant_rules.toml"
+USER_PROFILES_DIR = "profiles"
+DATABASE_FILE = "ayin.db"
 
 
 def data_dir() -> Path | None:
@@ -21,3 +23,62 @@ def user_merchant_rules_path() -> Path | None:
         return None
     path = base / USER_MERCHANT_RULES_FILE
     return path if path.is_file() else None
+
+
+def user_profiles_dir() -> Path | None:
+    """AYIN_DATA_DIR/profiles, or None if there is no data dir or no such folder."""
+    base = data_dir()
+    if base is None:
+        return None
+    path = base / USER_PROFILES_DIR
+    return path if path.is_dir() else None
+
+
+def database_path() -> Path | None:
+    """The database file: AYIN_DATA_DIR/ayin.db. None if AYIN_DATA_DIR is unset."""
+    base = data_dir()
+    return None if base is None else base / DATABASE_FILE
+
+
+class ConfigError(RuntimeError):
+    """The environment is not set up safely (e.g. data dir missing or inside the repo)."""
+
+
+def repo_root() -> Path | None:
+    """The source checkout this package runs from (nearest ancestor with .git), if any."""
+    for parent in Path(__file__).resolve().parents:
+        if (parent / ".git").exists():
+            return parent
+    return None
+
+
+def _same_or_inside(path: Path, root: Path) -> bool:
+    # normcase: Windows paths are case-insensitive.
+    candidate = Path(os.path.normcase(str(path)))
+    return candidate == Path(os.path.normcase(str(root))) or Path(
+        os.path.normcase(str(root))
+    ) in candidate.parents
+
+
+def checked_data_dir() -> Path:
+    """AYIN_DATA_DIR as a resolved path that exists and is outside the repo.
+
+    Resolves symlinks and '..' before comparing, so a link or a relative path
+    can't smuggle real data into the checkout.
+    """
+    base = data_dir()
+    if base is None:
+        raise ConfigError(
+            f"{DATA_DIR_ENV} is not set. Point it at a folder outside the repo "
+            "that holds your real data and the Ayin database."
+        )
+    resolved = base.resolve()
+    if not resolved.is_dir():
+        raise ConfigError(f"{DATA_DIR_ENV} is not an existing folder: {resolved}")
+    root = repo_root()
+    if root is not None and _same_or_inside(resolved, root.resolve()):
+        raise ConfigError(
+            f"{DATA_DIR_ENV} ({resolved}) is inside the source repo ({root.resolve()}). "
+            "Real data must live outside the repo."
+        )
+    return resolved

@@ -25,8 +25,8 @@ PARSER_VERSION = "1"
 @dataclass
 class RowError:
     line: int
-    raw: dict
-    message: str
+    raw: dict  # for programmatic use; never print it (it is the user's real data)
+    message: str  # a fixed reason that never echoes cell contents
 
 
 @dataclass
@@ -34,6 +34,37 @@ class ImportResult:
     inserted: int = 0
     duplicates: int = 0
     errors: list[RowError] = field(default_factory=list)
+
+
+class _RowProblem(Exception):
+    """A row that can't be parsed. The text is a fixed reason, never cell contents."""
+
+
+def _parse_row(raw: dict, profile: BankProfile) -> tuple[date, str, int, str | None]:
+    # Exception text from strptime/float can echo the cell, so only fixed
+    # reasons leave this function.
+    try:
+        day = _parse_date(raw[profile.date_column], profile)
+    except KeyError:
+        raise _RowProblem(f"missing column {profile.date_column!r}") from None
+    except (ValueError, AttributeError):
+        raise _RowProblem(f"invalid date (expected {profile.date_format})") from None
+    try:
+        description = raw[profile.description_column].strip()
+    except KeyError:
+        raise _RowProblem(f"missing column {profile.description_column!r}") from None
+    except AttributeError:
+        raise _RowProblem("missing description") from None
+    try:
+        amount_minor = _extract_amount_minor(raw, profile)
+    except KeyError as exc:
+        raise _RowProblem(f"missing column {exc.args[0]!r}") from None
+    except (ValueError, AttributeError):
+        raise _RowProblem("invalid amount") from None
+    reference = None
+    if profile.reference_column:
+        reference = (raw.get(profile.reference_column) or "").strip() or None
+    return day, description, amount_minor, reference
 
 
 def _parse_offset(tz_offset: str) -> timezone:
@@ -119,14 +150,9 @@ def import_csv(
 
     for line_number, raw in enumerate(raw_rows, start=2):  # header is line 1
         try:
-            day = _parse_date(raw[profile.date_column], profile)
-            description = raw[profile.description_column].strip()
-            amount_minor = _extract_amount_minor(raw, profile)
-            reference = None
-            if profile.reference_column:
-                reference = (raw.get(profile.reference_column) or "").strip() or None
-        except (KeyError, ValueError, AttributeError) as exc:
-            result.errors.append(RowError(line=line_number, raw=raw, message=str(exc)))
+            day, description, amount_minor, reference = _parse_row(raw, profile)
+        except _RowProblem as problem:
+            result.errors.append(RowError(line=line_number, raw=raw, message=str(problem)))
             continue
 
         if reference:
