@@ -7,13 +7,14 @@ last_seen but never touches status or note, so a dismissed insight stays dismiss
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from datetime import date, datetime
 
 from ayin.analysis.data import Txn
-from ayin.analysis.findings import Finding
+from ayin.analysis.findings import FINGERPRINT_VERSION, Finding
 
 STATUSES = ("new", "accepted", "dismissed")
 MIN_PREFIX = 6
@@ -301,3 +302,88 @@ def set_status(
                 (status, new_note, _timestamp(now), insight.fingerprint),
             )
     return find_insight(conn, insight.fingerprint)
+
+
+# --- review export / import (statuses survive deleting and rebuilding the database) ---
+
+REVIEW_FORMAT = 1
+
+
+@dataclass(frozen=True)
+class ReviewImport:
+    applied: int  # status or note changed
+    unchanged: int
+    unknown: int  # fingerprints not in this database (run `ayin analyze` first)
+
+
+def export_reviews(conn: sqlite3.Connection) -> dict:
+    """Status and note of every reviewed insight (accepted, dismissed, or with a note).
+
+    Includes insights from older runs: keeping their decisions is the point.
+    Insights that are 'new' with no note carry no decision and are left out.
+    """
+    rows = conn.execute(
+        "SELECT fingerprint, status, note FROM insights"
+        " WHERE status != 'new' OR note IS NOT NULL ORDER BY fingerprint"
+    ).fetchall()
+    return {
+        "format": REVIEW_FORMAT,
+        "fingerprint_version": FINGERPRINT_VERSION,
+        "insights": {r["fingerprint"]: {"status": r["status"], "note": r["note"]} for r in rows},
+    }
+
+
+def import_reviews(conn: sqlite3.Connection, data: object, *, now: datetime) -> ReviewImport:
+    """Apply an export. The file wins over what the database holds.
+
+    The whole file is validated first and applied in one transaction, so a bad
+    file changes nothing. Messages never quote values from the file.
+    """
+    entries = _validated_reviews(data)
+    stamp = _timestamp(now)
+    applied = unchanged = unknown = 0
+    with conn:
+        for fingerprint, (status, note) in entries.items():
+            row = conn.execute(
+                "SELECT status, note FROM insights WHERE fingerprint = ?", (fingerprint,)
+            ).fetchone()
+            if row is None:
+                unknown += 1
+            elif (row["status"], row["note"]) == (status, note):
+                unchanged += 1
+            else:
+                conn.execute(
+                    "UPDATE insights SET status = ?, note = ?, updated_at = ?"
+                    " WHERE fingerprint = ?",
+                    (status, note, stamp, fingerprint),
+                )
+                applied += 1
+    return ReviewImport(applied=applied, unchanged=unchanged, unknown=unknown)
+
+
+def _validated_reviews(data: object) -> dict[str, tuple[str, str | None]]:
+    if not isinstance(data, dict) or not isinstance(data.get("insights"), dict):
+        raise InsightError("Not an Ayin review export (expected an object with 'insights').")
+    if data.get("format") != REVIEW_FORMAT:
+        raise InsightError(
+            f"Unsupported review export format (this version reads {REVIEW_FORMAT})."
+        )
+    if data.get("fingerprint_version") != FINGERPRINT_VERSION:
+        raise InsightError(
+            "This export was made with a different fingerprint version "
+            f"(this version uses {FINGERPRINT_VERSION}); its ids would not match."
+        )
+    entries = {}
+    for fingerprint, entry in data["insights"].items():
+        label = f"entry {str(fingerprint)[:SHORT_ID_LENGTH]!r}"
+        if not isinstance(fingerprint, str) or not re.fullmatch(r"[0-9a-f]{64}", fingerprint):
+            raise InsightError(f"{label}: the key is not a fingerprint")
+        if not isinstance(entry, dict) or set(entry) - {"status", "note"}:
+            raise InsightError(f"{label}: expected only 'status' and 'note'")
+        status, note = entry.get("status"), entry.get("note")
+        if status not in STATUSES:
+            raise InsightError(f"{label}: status must be one of {', '.join(STATUSES)}")
+        if note is not None and not isinstance(note, str):
+            raise InsightError(f"{label}: note must be text or null")
+        entries[fingerprint] = (status, note)
+    return entries

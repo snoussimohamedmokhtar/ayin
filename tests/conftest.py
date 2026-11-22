@@ -3,6 +3,7 @@ import sqlite3
 import pytest
 
 from ayin.analysis.data import Txn, load_transactions
+from ayin.cli import main
 from ayin.config import DATA_DIR_ENV
 from ayin.connectors.csv_bank import import_csv
 from ayin.connectors.profiles.fake_bank_tn import PROFILE
@@ -44,3 +45,24 @@ def year_db(tmp_path_factory) -> sqlite3.Connection:
 @pytest.fixture(scope="session")
 def year_txns(year_db) -> list[Txn]:
     return load_transactions(year_db)
+
+
+@pytest.fixture
+def data_dir(tmp_path, monkeypatch):
+    """An empty AYIN_DATA_DIR in a temp folder, outside the repo."""
+    path = tmp_path / "data"
+    path.mkdir()
+    monkeypatch.setenv(DATA_DIR_ENV, str(path))
+    return path
+
+
+@pytest.fixture
+def ayin(capsys):
+    """Run the real CLI entry point: ayin("report", "--month", ...) -> (code, stdout, stderr)."""
+
+    def run(*args) -> tuple[int, str, str]:
+        code = main([str(a) for a in args])
+        captured = capsys.readouterr()
+        return code, captured.out, captured.err
+
+    return run

@@ -8,78 +8,36 @@ import sys
 from pathlib import Path
 
 import pytest
+from cli_helpers import JANUARY, PROFILE, SAMPLES, STATEMENT_HEADER, YEAR, ids, ok
 
 from ayin.cli import main
 from ayin.config import DATA_DIR_ENV, repo_root
-
-SAMPLES = Path(__file__).resolve().parent.parent / "samples"
-JANUARY = [SAMPLES / "bank" / "fake_bank_part1.csv", SAMPLES / "bank" / "fake_bank_part2.csv"]
-YEAR = [
-    SAMPLES / "bank_year" / "fake_bank_year_part1.csv",
-    SAMPLES / "bank_year" / "fake_bank_year_part2.csv",
-]
-PROFILE = ["--profile", "fake_bank_tn"]
-STATEMENT_HEADER = "Date;Libellé;Montant;Référence\n"
-
-
-@pytest.fixture
-def data_dir(tmp_path, monkeypatch):
-    path = tmp_path / "data"
-    path.mkdir()
-    monkeypatch.setenv(DATA_DIR_ENV, str(path))
-    return path
-
-
-@pytest.fixture
-def ayin(capsys):
-    def run(*args) -> tuple[int, str, str]:
-        code = main([str(a) for a in args])
-        captured = capsys.readouterr()
-        return code, captured.out, captured.err
-
-    return run
-
-
-def _ok(result) -> str:
-    code, out, err = result
-    assert code == 0, (out, err)
-    return out
 
 
 @pytest.fixture
 def year(data_dir, ayin):
     """A data dir with the fake year imported, linked and analysed."""
-    _ok(ayin("import", *YEAR, *PROFILE))
-    _ok(ayin("link"))
-    _ok(ayin("analyze"))
+    ok(ayin("import", *YEAR, *PROFILE))
+    ok(ayin("link"))
+    ok(ayin("analyze"))
     return data_dir
-
-
-def _ids(listing: str) -> dict[str, str]:
-    """{insight type: short id} from `insights list` output (first of each type)."""
-    found = {}
-    for line in listing.splitlines():
-        match = re.match(r"([0-9a-f]{8})\s+\w+\s+(\w+)\s", line)
-        if match:
-            found.setdefault(match.group(2), match.group(1))
-    return found
 
 
 # --- January: import, link, unmatched ------------------------------------------
 
 
 def test_import_reports_counts_and_reimport_is_a_no_op(data_dir, ayin):
-    out = _ok(ayin("import", *JANUARY, *PROFILE))
+    out = ok(ayin("import", *JANUARY, *PROFILE))
 
     assert "fake_bank_part1.csv: 55 imported, 0 duplicates, 1 errors" in out
     assert "fake_bank_part2.csv: 24 imported, 12 duplicates, 2 errors" in out
-    again = _ok(ayin("import", *JANUARY, *PROFILE))
+    again = ok(ayin("import", *JANUARY, *PROFILE))
     assert "0 imported, 55 duplicates" in again
     assert (data_dir / "ayin.db").is_file()
 
 
 def test_import_errors_show_line_and_reason_but_never_the_row(data_dir, ayin):
-    out = _ok(ayin("import", *JANUARY, *PROFILE))
+    out = ok(ayin("import", *JANUARY, *PROFILE))
 
     assert "line 57: invalid date (expected %d/%m/%Y)" in out
     assert "line 38: invalid amount" in out
@@ -106,15 +64,15 @@ def test_import_errors_do_not_echo_cells(data_dir, ayin, tmp_path):
 
 
 def test_link_and_unmatched(data_dir, ayin):
-    _ok(ayin("import", *JANUARY, *PROFILE))
+    ok(ayin("import", *JANUARY, *PROFILE))
 
-    out = _ok(ayin("link"))
+    out = ok(ayin("link"))
     assert "74 linked, 5 unmatched, 0 kept (manual links), 0 conflicts" in out
-    unmatched = _ok(ayin("unmatched"))
+    unmatched = ok(ayin("unmatched"))
     assert "KIOSQUE LAC" in unmatched and "LIBRAIRIE AL KITAB" in unmatched
-    top = _ok(ayin("unmatched", "--limit", 1))
+    top = ok(ayin("unmatched", "--limit", 1))
     assert "KIOSQUE LAC" in top and "LIBRAIRIE" not in top
-    assert _ok(ayin("link")) == out  # idempotent
+    assert ok(ayin("link")) == out  # idempotent
 
 
 def test_user_rules_from_the_data_dir_are_used_by_link(data_dir, ayin):
@@ -122,17 +80,17 @@ def test_user_rules_from_the_data_dir_are_used_by_link(data_dir, ayin):
         '[[rule]]\nname = "Kiosque Lac"\ncategory = "shopping"\nkeywords = ["KIOSQUE LAC"]\n',
         encoding="utf-8",
     )
-    _ok(ayin("import", *JANUARY, *PROFILE))
+    ok(ayin("import", *JANUARY, *PROFILE))
 
-    out = _ok(ayin("link"))
+    out = ok(ayin("link"))
 
     assert "77 linked, 2 unmatched" in out
-    assert "KIOSQUE LAC" not in _ok(ayin("unmatched"))
+    assert "KIOSQUE LAC" not in ok(ayin("unmatched"))
 
 
 def test_broken_user_rules_are_a_clear_error(data_dir, ayin):
     (data_dir / "merchant_rules.toml").write_text("[[rule]]\nname = 'x'\n", encoding="utf-8")
-    _ok(ayin("import", *JANUARY, *PROFILE))
+    ok(ayin("import", *JANUARY, *PROFILE))
 
     code, _, err = ayin("link")
 
@@ -143,7 +101,7 @@ def test_broken_user_rules_are_a_clear_error(data_dir, ayin):
 
 
 def test_analyze_then_report_shows_every_section(year, ayin):
-    report = _ok(ayin("report"))
+    report = ok(ayin("report"))
 
     for heading in ("SUMMARY 2026-12", "RECURRING ITEMS", "ANOMALIES IN 2026-12", "PROJECTION"):
         assert heading in report
@@ -152,27 +110,27 @@ def test_analyze_then_report_shows_every_section(year, ayin):
 
 
 def test_the_planted_patterns_appear_in_their_months(year, ayin):
-    august = _ok(ayin("report", "--month", "2026-08"))
+    august = ok(ayin("report", "--month", "2026-08"))
     assert "StreamFlix changed from -29.900 TND to -34.900 TND" in august
-    june = _ok(ayin("report", "--month", "2026-06"))
+    june = ok(ayin("report", "--month", "2026-06"))
     assert "Employer" in june.split("MISSED PAYMENTS")[1]
-    september = _ok(ayin("report", "--month", "2026-09"))
+    september = ok(ayin("report", "--month", "2026-09"))
     assert "MEUBLES CARTHAGE" in september.split("ANOMALIES")[1]
 
 
 def test_analyze_default_as_of_is_the_last_transaction(year, ayin):
-    out = _ok(ayin("analyze"))
+    out = ok(ayin("analyze"))
 
     assert "as of 2026-12-31" in out
     assert "0 new, 0 updated" in out
 
 
 def test_analyze_as_of_ignores_later_data(year, ayin):
-    out = _ok(ayin("analyze", "--as-of", "2026-06-30"))
+    out = ok(ayin("analyze", "--as-of", "2026-06-30"))
 
     assert "as of 2026-06-30" in out
     assert "earlier insights were not produced this time" in out
-    assert "PROJECTION 2026-07..2026-09" in _ok(ayin("report"))
+    assert "PROJECTION 2026-07..2026-09" in ok(ayin("report"))
 
 
 def test_report_twice_is_byte_identical(year, ayin):
@@ -180,31 +138,31 @@ def test_report_twice_is_byte_identical(year, ayin):
 
 
 def test_dismissed_stays_dismissed_after_reanalysis(year, ayin):
-    anomaly_id = _ids(_ok(ayin("insights", "list")))["anomaly"]
+    anomaly_id = ids(ok(ayin("insights", "list")))["anomaly"]
 
-    _ok(ayin("insights", "dismiss", anomaly_id, "--note", "new sofa"))
-    _ok(ayin("analyze"))
+    ok(ayin("insights", "dismiss", anomaly_id, "--note", "new sofa"))
+    ok(ayin("analyze"))
 
-    september = _ok(ayin("report", "--month", "2026-09"))
+    september = ok(ayin("report", "--month", "2026-09"))
     assert "MEUBLES CARTHAGE" not in september.split("ANOMALIES")[1].split("PROJECTION")[0]
-    assert anomaly_id not in _ok(ayin("insights", "list"))
-    dismissed = _ok(ayin("insights", "list", "--status", "dismissed"))
+    assert anomaly_id not in ok(ayin("insights", "list"))
+    dismissed = ok(ayin("insights", "list", "--status", "dismissed"))
     assert anomaly_id in dismissed and "note: new sofa" in dismissed
 
 
 def test_accept_is_kept_and_marked(year, ayin):
-    price_id = _ids(_ok(ayin("insights", "list")))["price_change"]
+    price_id = ids(ok(ayin("insights", "list")))["price_change"]
 
-    out = _ok(ayin("insights", "accept", price_id, "--note", "known rise"))
-    _ok(ayin("analyze"))
+    out = ok(ayin("insights", "accept", price_id, "--note", "known rise"))
+    ok(ayin("analyze"))
 
     assert f"{price_id} is now accepted" in out
-    assert f"[{price_id} accepted]" in _ok(ayin("report", "--month", "2026-08"))
-    assert "accepted" in _ok(ayin("insights", "list", "--type", "price_change"))
+    assert f"[{price_id} accepted]" in ok(ayin("report", "--month", "2026-08"))
+    assert "accepted" in ok(ayin("insights", "list", "--type", "price_change"))
 
 
 def test_insights_list_filters(year, ayin):
-    only = _ok(ayin("insights", "list", "--type", "anomaly", "--type", "price_change"))
+    only = ok(ayin("insights", "list", "--type", "anomaly", "--type", "price_change"))
 
     types = {line.split()[2] for line in only.splitlines() if re.match(r"[0-9a-f]{8} ", line)}
     assert types == {"anomaly", "price_change"}
@@ -222,14 +180,14 @@ def test_database_rebuilt_in_another_order_gives_identical_results(tmp_path, mon
         directory = tmp_path / name
         directory.mkdir()
         monkeypatch.setenv(DATA_DIR_ENV, str(directory))
-        _ok(ayin("import", *files, *PROFILE))
-        _ok(ayin("link"))
-        _ok(ayin("analyze"))
+        ok(ayin("import", *files, *PROFILE))
+        ok(ayin("link"))
+        ok(ayin("analyze"))
         outputs.append(
             (
-                _ok(ayin("report", "--month", "2026-09")),
-                _ok(ayin("report")),
-                _ok(ayin("insights", "list")),
+                ok(ayin("report", "--month", "2026-09")),
+                ok(ayin("report")),
+                ok(ayin("insights", "list")),
             )
         )
 
@@ -308,7 +266,7 @@ def test_repo_guard_resolves_links_into_the_repo(tmp_path, monkeypatch, ayin):
 
 
 def test_a_folder_outside_the_repo_is_fine(data_dir, ayin):
-    assert _ok(ayin("unmatched")) == "Every transaction is linked to a merchant.\n"
+    assert ok(ayin("unmatched")) == "Every transaction is linked to a merchant.\n"
 
 
 def test_unknown_profile_lists_the_available_ones(data_dir, ayin):
@@ -350,8 +308,8 @@ def test_bad_arguments(data_dir, ayin):
 def test_output_is_utf8_even_on_a_legacy_console(data_dir, ayin, tmp_path, monkeypatch):
     statement = tmp_path / "arabic.csv"
     statement.write_text(STATEMENT_HEADER + "01/02/2026;مقهى النخيل;-5,000;R1\n", encoding="utf-8")
-    _ok(ayin("import", statement, *PROFILE))
-    _ok(ayin("link"))
+    ok(ayin("import", statement, *PROFILE))
+    ok(ayin("link"))
     raw = io.BytesIO()
     console = io.TextIOWrapper(raw, encoding="cp1252", errors="strict")
     monkeypatch.setattr(sys, "stdout", console)
@@ -384,10 +342,10 @@ def test_user_profile_can_be_used_for_import(data_dir, ayin, tmp_path):
         encoding="utf-8",
     )
 
-    out = _ok(ayin("import", statement, "--profile", "my_bank"))
+    out = ok(ayin("import", statement, "--profile", "my_bank"))
 
     assert "2 imported" in out
-    assert "0 imported, 2 duplicates" in _ok(ayin("import", statement, "--profile", "my_bank"))
+    assert "0 imported, 2 duplicates" in ok(ayin("import", statement, "--profile", "my_bank"))
 
 
 def test_user_profile_overrides_a_repo_profile_of_the_same_name(data_dir, ayin):
@@ -396,7 +354,7 @@ def test_user_profile_overrides_a_repo_profile_of_the_same_name(data_dir, ayin):
         USER_PROFILE.replace('"Date"', '"d"').replace('"Libellé"', '"t"'), encoding="utf-8"
     )
 
-    out = _ok(ayin("import", JANUARY[0], *PROFILE))
+    out = ok(ayin("import", JANUARY[0], *PROFILE))
 
     assert "0 imported" in out and "is 'fake_bank_tn' the right profile?" in out
 

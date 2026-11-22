@@ -48,7 +48,7 @@ def repo_root() -> Path | None:
     """The source checkout this package runs from (nearest ancestor with .git), if any."""
     for parent in Path(__file__).resolve().parents:
         if (parent / ".git").exists():
-            return parent
+            return parent.resolve()
     return None
 
 
@@ -75,10 +75,15 @@ def checked_data_dir() -> Path:
     resolved = base.resolve()
     if not resolved.is_dir():
         raise ConfigError(f"{DATA_DIR_ENV} is not an existing folder: {resolved}")
-    root = repo_root()
-    if root is not None and _same_or_inside(resolved, root.resolve()):
+    if is_inside_repo(resolved):
         raise ConfigError(
-            f"{DATA_DIR_ENV} ({resolved}) is inside the source repo ({root.resolve()}). "
+            f"{DATA_DIR_ENV} ({resolved}) is inside the source repo ({repo_root()}). "
             "Real data must live outside the repo."
         )
     return resolved
+
+
+def is_inside_repo(path: Path) -> bool:
+    """True if `path` (symlinks and '..' resolved; it need not exist) is in the checkout."""
+    root = repo_root()
+    return root is not None and _same_or_inside(path.resolve(), root.resolve())

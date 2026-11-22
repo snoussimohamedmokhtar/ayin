@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sqlite3
 import sys
 from collections.abc import Callable, Sequence
@@ -18,6 +19,8 @@ from ayin.db import get_connection, init_schema
 from ayin.insights.store import (
     STATUSES,
     InsightError,
+    export_reviews,
+    import_reviews,
     list_insights,
     save_run,
     set_status,
@@ -206,6 +209,45 @@ def _make_status_command(status: str) -> Callable[[argparse.Namespace], int]:
     return command
 
 
+def cmd_insights_export(args: argparse.Namespace) -> int:
+    path: Path = args.file
+    # Notes are the user's own words about their finances: never write them into the repo.
+    if config.is_inside_repo(path):
+        raise CliError(f"Refusing to write inside the source repo: {path}", EXIT_USAGE)
+    if path.exists() and not args.force:
+        raise CliError(f"{path} already exists (use --force to overwrite).")
+    data = export_reviews(_open_database())
+    try:
+        path.write_text(
+            json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+    except OSError as exc:
+        raise CliError(f"Cannot write {path}: {type(exc).__name__}") from None
+    print(f"Exported {len(data['insights'])} reviewed insights to {path}")
+    return 0
+
+
+def cmd_insights_import(args: argparse.Namespace) -> int:
+    try:
+        data = json.loads(args.file.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError) as exc:
+        raise CliError(f"Cannot read {args.file}: {type(exc).__name__}") from None
+    except json.JSONDecodeError as exc:
+        raise CliError(f"{args.file} is not valid JSON (line {exc.lineno}).") from None
+    try:
+        result = import_reviews(_open_database(), data, now=_now())
+    except InsightError as exc:
+        raise CliError(f"{args.file}: {exc}") from None
+    print(
+        f"{result.applied} updated, {result.unchanged} unchanged, "
+        f"{result.unknown} not in this database."
+    )
+    if result.unknown:
+        print("Run `ayin analyze` first so those insights exist, then import again.")
+    return 0
+
+
 # --- argument parsing -------------------------------------------------------
 
 
@@ -259,6 +301,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--type", action="append", choices=INSIGHT_TYPES, help="only this type")
     p.add_argument("--all", action="store_true", help="include insights from older runs")
     p.set_defaults(func=cmd_insights_list)
+
+    p = isub.add_parser("export", help="save statuses and notes to a JSON file (outside the repo)")
+    p.add_argument("file", type=Path, metavar="FILE")
+    p.add_argument("--force", action="store_true", help="overwrite FILE if it exists")
+    p.set_defaults(func=cmd_insights_export)
+
+    p = isub.add_parser("import", help="restore statuses and notes from an export (file wins)")
+    p.add_argument("file", type=Path, metavar="FILE")
+    p.set_defaults(func=cmd_insights_import)
 
     for status, verb in (("accepted", "accept"), ("dismissed", "dismiss")):
         p = isub.add_parser(verb, help=f"mark an insight as {status}")
