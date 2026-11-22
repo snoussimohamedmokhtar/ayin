@@ -7,7 +7,7 @@ from collections import defaultdict
 
 from ayin.analysis.data import Txn, data_coverage, is_income, is_transfer
 from ayin.analysis.findings import Finding, make_finding
-from ayin.analysis.money import format_minor
+from ayin.analysis.money import CURRENCY_EXPONENTS, format_minor
 from ayin.analysis.periods import Period, complete_months, month_period
 from ayin.analysis.recurring import find_series
 from ayin.analysis.stats import mad, median_minor, modified_z
@@ -21,8 +21,15 @@ def detect_anomalies(
     min_ratio: float = 2.0,
     min_category_history: int = 8,
     min_month_history: int = 6,
+    zero_mad_ratio: float = 5.0,
+    zero_mad_min_major: int = 50,
 ) -> list[Finding]:
     """High-side spending anomalies only; transfers and income are ignored.
+
+    When the baseline has no spread (MAD is 0, e.g. identical payments), the
+    modified z-score is undefined, so a plain ratio rule applies instead: the
+    amount must be at least `zero_mad_ratio` times the median and at least
+    `zero_mad_min_major` whole currency units (50 means 50.000 TND, 50.00 EUR).
 
     Fixed-amount recurring payments are excluded: their changes are reported
     as price_change, and their zero spread would make any change look extreme.
@@ -42,8 +49,10 @@ def detect_anomalies(
     findings: list[Finding] = []
     for currency in sorted({t.currency for t in candidates}):
         in_currency = [t for t in candidates if t.currency == currency]
+        floor = _min_minor(currency, zero_mad_min_major)
         txn_findings = _transaction_anomalies(
-            in_currency, currency, z_threshold, min_ratio, min_category_history
+            in_currency, currency, z_threshold, min_ratio, min_category_history,
+            zero_mad_ratio, floor,
         )
         flagged = {event_id for f in txn_findings for event_id in f.evidence}
         findings.extend(txn_findings)
@@ -55,9 +64,47 @@ def detect_anomalies(
                 z_threshold,
                 min_ratio,
                 min_month_history,
+                zero_mad_ratio,
+                floor,
             )
         )
     return findings
+
+
+def _min_minor(currency: str, minimum_major: int) -> int | None:
+    """Minimum amount for the zero-MAD fallback, in minor units of `currency`.
+
+    The single place to add a per-currency override later. None (unknown
+    currency exponent) disables the fallback: better silent than wrong.
+    """
+    exponent = CURRENCY_EXPONENTS.get(currency)
+    return None if exponent is None else minimum_major * 10**exponent
+
+
+def _outlier(
+    value: int,
+    values: list[int],
+    z_threshold: float,
+    min_ratio: float,
+    zero_mad_ratio: float,
+    zero_mad_floor: int | None,
+) -> tuple[str, float | None] | None:
+    """('mad', z) or ('ratio_fallback', None) if `value` is a high outlier, else None."""
+    center = statistics.median(values)
+    spread = mad(values)
+    if spread == 0:
+        if (
+            zero_mad_floor is not None
+            and center > 0
+            and value >= zero_mad_ratio * center
+            and value >= zero_mad_floor
+        ):
+            return "ratio_fallback", None
+        return None
+    z = modified_z(value, center, spread)
+    if z is None or z < z_threshold or value < min_ratio * center:
+        return None
+    return "mad", z
 
 
 def _transaction_anomalies(
@@ -66,6 +113,8 @@ def _transaction_anomalies(
     z_threshold: float,
     min_ratio: float,
     min_category_history: int,
+    zero_mad_ratio: float,
+    zero_mad_floor: int | None,
 ) -> list[Finding]:
     spending = [t for t in txns if t.amount_minor < 0]
     by_category: dict[str, list[Txn]] = defaultdict(list)
@@ -82,9 +131,12 @@ def _transaction_anomalies(
         magnitudes = [-t.amount_minor for t in pool]
         center = statistics.median(magnitudes)
         value = -txn.amount_minor
-        z = modified_z(value, center, mad(magnitudes))
-        if z is None or z < z_threshold or value < min_ratio * center:
+        outlier = _outlier(
+            value, magnitudes, z_threshold, min_ratio, zero_mad_ratio, zero_mad_floor
+        )
+        if outlier is None:
             continue
+        method, z = outlier
 
         typical = median_minor(magnitudes)
         ratio = round(value / center, 1)
@@ -103,7 +155,8 @@ def _transaction_anomalies(
                     "baseline": baseline,
                     "baseline_median_minor": typical,
                     "baseline_size": len(pool),
-                    "z_score": round(z, 1),
+                    "method": method,
+                    "z_score": None if z is None else round(z, 1),
                     "ratio_to_median": ratio,
                 },
                 summary=(
@@ -124,6 +177,8 @@ def _category_month_anomalies(
     z_threshold: float,
     min_ratio: float,
     min_month_history: int,
+    zero_mad_ratio: float,
+    zero_mad_floor: int | None,
 ) -> list[Finding]:
     complete = set(months)
     totals: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
@@ -139,11 +194,13 @@ def _category_month_anomalies(
             continue
         values = [totals[category].get(m, 0) for m in months]
         center = statistics.median(values)
-        spread = mad(values)
         for month, value in zip(months, values, strict=True):
-            z = modified_z(value, center, spread)
-            if z is None or z < z_threshold or value < min_ratio * center:
+            outlier = _outlier(
+                value, values, z_threshold, min_ratio, zero_mad_ratio, zero_mad_floor
+            )
+            if outlier is None:
                 continue
+            method, z = outlier
             typical = median_minor(values)
             findings.append(
                 make_finding(
@@ -163,7 +220,8 @@ def _category_month_anomalies(
                         "total_minor": value,
                         "baseline_median_minor": typical,
                         "baseline_months": len(months),
-                        "z_score": round(z, 1),
+                        "method": method,
+                        "z_score": None if z is None else round(z, 1),
                         "ratio_to_median": round(value / center, 1),
                     },
                     summary=(

@@ -94,3 +94,81 @@ def test_fixed_recurring_payments_are_never_anomalies():
     small = _groceries([5_000, 6_000, 5_500, 4_500, 5_200, 6_100, 4_900, 5_800])
 
     assert detect_anomalies(rent + small) == []
+
+
+# --- MAD = 0: ratio fallback -------------------------------------------------
+
+
+def test_zero_mad_flags_a_large_multiple_of_identical_payments():
+    txns = _groceries([10_000] * 9 + [80_000])  # 10.000 TND x9, then 80.000 (8x)
+
+    (anomaly,) = detect_anomalies(txns)
+
+    assert anomaly.numbers["method"] == "ratio_fallback"
+    assert anomaly.numbers["z_score"] is None
+    assert anomaly.numbers["amount_minor"] == -80_000
+    assert_money_is_int(anomaly.numbers)
+
+
+def test_zero_mad_ignores_amounts_below_the_ratio():
+    assert detect_anomalies(_groceries([10_000] * 9 + [40_000])) == []  # 4x < 5x
+
+
+def test_zero_mad_ignores_amounts_below_the_minimum():
+    # 5x the median, but 25.000 TND is under the 50 TND floor.
+    assert detect_anomalies(_groceries([5_000] * 9 + [25_000])) == []
+
+
+def test_zero_mad_minimum_is_scaled_per_currency():
+    # 25.00 EUR (2 decimals) is below 50 EUR; 25.000 TND is below 50 TND. Same 'major' floor.
+    assert detect_anomalies(_groceries([500] * 9 + [2_500], currency="EUR")) == []
+    (anomaly,) = detect_anomalies(_groceries([500] * 9 + [6_000], currency="EUR"))
+    assert anomaly.currency == "EUR"
+
+
+def test_zero_mad_parameters_can_be_changed():
+    txns = _groceries([5_000] * 9 + [25_000])
+
+    (anomaly,) = detect_anomalies(txns, zero_mad_min_major=10)
+
+    assert anomaly.numbers["method"] == "ratio_fallback"
+    assert detect_anomalies(txns, zero_mad_min_major=10, zero_mad_ratio=6.0) == []
+
+
+def test_zero_mad_fallback_is_skipped_for_unknown_currencies():
+    assert detect_anomalies(_groceries([10_000] * 9 + [800_000], currency="XYZ")) == []
+
+
+def test_zero_mad_big_payment_is_reported_once_not_again_as_a_month():
+    txns = []
+    for month in range(1, 10):
+        txns += _groceries([20_000] * 5, start=f"2026-{month:02d}-01")
+    txns += _groceries([20_000] * 4 + [400_000], start="2026-10-01")
+    txns.append(txn("2026-10-31", -20_000, category="groceries"))  # October is complete
+
+    findings = detect_anomalies(txns)
+
+    assert [(f.numbers["level"], f.numbers["method"]) for f in findings] == [
+        ("transaction", "ratio_fallback")
+    ]
+
+
+def test_zero_mad_category_month_from_many_small_payments():
+    txns = []
+    for month in range(1, 10):
+        txns += _groceries([20_000] * 5, start=f"2026-{month:02d}-01")  # 100.000 every month
+    txns += _groceries([20_000] * 30, start="2026-10-01", step_days=1)  # 600.000, no big one
+    txns.append(txn("2026-10-31", -20_000, category="groceries"))
+
+    findings = [f for f in detect_anomalies(txns) if f.numbers["level"] == "category_month"]
+
+    assert [(f.numbers["month"], f.numbers["method"]) for f in findings] == [
+        ("2026-10", "ratio_fallback")
+    ]
+
+
+def test_mad_method_is_recorded_for_the_usual_case(year_txns):
+    (anomaly,) = detect_anomalies(year_txns)
+
+    assert anomaly.numbers["method"] == "mad"
+    assert isinstance(anomaly.numbers["z_score"], float)
