@@ -1,0 +1,76 @@
+"""Loads transaction events, with their linked entity, for the analyzers."""
+
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import dataclass
+from datetime import date
+
+from ayin.analysis.periods import Period, month_key
+from ayin.merchants.rules import KINDS
+
+TRANSFER_CATEGORY = "transfer"
+INCOME_CATEGORY = "income"
+UNCATEGORIZED = "uncategorized"
+
+
+@dataclass(frozen=True)
+class Txn:
+    event_id: int
+    source: str
+    dedup_key: str
+    day: date  # local date, from `ts` (never ts_utc)
+    amount_minor: int
+    currency: str
+    text: str
+    entity: str | None
+    category: str
+
+    @property
+    def month(self) -> str:
+        return month_key(self.day)
+
+    @property
+    def ref(self) -> str:
+        """Identity that survives a database rebuild, unlike event_id."""
+        return f"{self.source}:{self.dedup_key}"
+
+
+def load_transactions(conn: sqlite3.Connection) -> list[Txn]:
+    role_placeholders = ", ".join("?" * len(KINDS))
+    rows = conn.execute(
+        f"""
+        SELECT e.id, e.source, e.dedup_key, e.ts, e.amount_minor, e.currency, e.text,
+               en.canonical_name AS entity, en.category AS category
+        FROM events e
+        LEFT JOIN event_entities l ON l.rowid = (
+            SELECT l2.rowid FROM event_entities l2
+            WHERE l2.event_id = e.id AND l2.role IN ({role_placeholders})
+            ORDER BY l2.role = 'merchant' DESC
+            LIMIT 1
+        )
+        LEFT JOIN entities en ON en.id = l.entity_id
+        WHERE e.type = 'transaction' AND e.amount_minor IS NOT NULL
+        ORDER BY e.ts_utc, e.id
+        """,
+        KINDS,
+    ).fetchall()
+    return [
+        Txn(
+            event_id=row["id"],
+            source=row["source"],
+            dedup_key=row["dedup_key"],
+            day=date.fromisoformat(row["ts"][:10]),
+            amount_minor=row["amount_minor"],
+            currency=row["currency"],
+            text=row["text"] or "",
+            entity=row["entity"],
+            category=row["category"] or UNCATEGORIZED,
+        )
+        for row in rows
+    ]
+
+
+def data_coverage(txns: list[Txn]) -> Period:
+    days = [txn.day for txn in txns]
+    return Period(min(days), max(days))
