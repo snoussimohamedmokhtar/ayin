@@ -97,6 +97,7 @@ def _transaction_anomalies(
                 currency=currency,
                 numbers={
                     "level": "transaction",
+                    "text": txn.text,
                     "category": txn.category,
                     "amount_minor": txn.amount_minor,
                     "baseline": baseline,

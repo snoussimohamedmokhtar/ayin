@@ -25,10 +25,15 @@ class Cadence:
     def fits(self, gap_days: int, periods: int = 1) -> bool:
         return periods * self.min_days <= gap_days <= periods * self.max_days
 
-    def next_after(self, day: date) -> date:
+    def nth_after(self, day: date, n: int) -> date:
+        # Computed from `day` each time (not chained) so month-end clamping
+        # doesn't drift: Jan 31 -> Feb 28 -> Mar 31.
         if self.name == "monthly":
-            return add_months(day, 1)
-        return day + timedelta(days=self.nominal_days)
+            return add_months(day, n)
+        return day + timedelta(days=self.nominal_days * n)
+
+    def next_after(self, day: date) -> date:
+        return self.nth_after(day, 1)
 
     @property
     def grace_days(self) -> int:
