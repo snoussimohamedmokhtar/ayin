@@ -15,6 +15,8 @@ from ayin.analysis.data import UNCATEGORIZED, load_transactions
 from ayin.analysis.pipeline import analyze, transactions_as_of
 from ayin.connectors.csv_bank import import_csv
 from ayin.connectors.profiles import ProfileError, available_profiles
+from ayin.connectors.winlog_link import apply_winlog_mapping
+from ayin.connectors.winlog_mapping import MappingError
 from ayin.db import get_connection, init_schema
 from ayin.insights.store import (
     STATUSES,
@@ -124,6 +126,15 @@ def cmd_link(args: argparse.Namespace) -> int:
         print("Conflicting events are left unlinked. Make one rule more specific.")
     if result.unmatched:
         print("See the unmatched descriptions with `ayin unmatched`.")
+    try:
+        winlog = apply_winlog_mapping(conn)
+    except MappingError as exc:
+        raise CliError(f"Windows event mapping: {exc}") from None
+    if winlog.events:
+        print(
+            f"Windows events: {winlog.events} checked, {winlog.retyped} retyped, "
+            f"{winlog.apps_linked} linked to applications"
+        )
     return 0
 
 

@@ -37,9 +37,23 @@ def sort_key(event: SysEvent) -> tuple[datetime, str]:
 
 
 def load_system_events(conn: sqlite3.Connection, source: str = SOURCE) -> list[SysEvent]:
+    # The linked application entity wins over the raw file name, so a manual
+    # link can merge two spellings of one app.
     rows = conn.execute(
-        "SELECT id, source, dedup_key, ts, ts_utc, type, metadata FROM events"
-        " WHERE source = ? ORDER BY ts_utc, dedup_key",
+        """
+        SELECT e.id, e.source, e.dedup_key, e.ts, e.ts_utc, e.type, e.metadata,
+               en.canonical_name AS application
+        FROM events e
+        LEFT JOIN event_entities l ON l.rowid = (
+            SELECT l2.rowid FROM event_entities l2
+            WHERE l2.event_id = e.id AND l2.role = 'application'
+            ORDER BY l2.method = 'manual' DESC
+            LIMIT 1
+        )
+        LEFT JOIN entities en ON en.id = l.entity_id
+        WHERE e.source = ?
+        ORDER BY e.ts_utc, e.dedup_key
+        """,
         (source,),
     ).fetchall()
     events = []
@@ -54,7 +68,7 @@ def load_system_events(conn: sqlite3.Connection, source: str = SOURCE) -> list[S
                 utc=datetime.fromisoformat(row["ts_utc"].replace("Z", "+00:00")).astimezone(UTC),
                 type=row["type"],
                 provider=metadata.get("provider", ""),
-                app=metadata.get("app"),
+                app=row["application"] or metadata.get("app"),
             )
         )
     return events
