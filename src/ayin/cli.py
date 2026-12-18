@@ -6,17 +6,21 @@ import argparse
 import json
 import sqlite3
 import sys
+from collections import Counter
 from collections.abc import Callable, Sequence
 from datetime import date, datetime
 from pathlib import Path
 
 from ayin import config
 from ayin.analysis.data import UNCATEGORIZED, load_transactions
-from ayin.analysis.pipeline import analyze, transactions_as_of
+from ayin.analysis.pipeline import analyze, coverage, system_events_as_of, transactions_as_of
+from ayin.analysis.system.data import load_system_events
 from ayin.connectors.csv_bank import import_csv
 from ayin.connectors.profiles import ProfileError, available_profiles
+from ayin.connectors.winlog_json import SOURCE as WINLOG_SOURCE
+from ayin.connectors.winlog_json import WinlogFileError, import_winlog
 from ayin.connectors.winlog_link import apply_winlog_mapping
-from ayin.connectors.winlog_mapping import MappingError
+from ayin.connectors.winlog_mapping import OTHER, MappingError, WinlogMapping
 from ayin.db import get_connection, init_schema
 from ayin.insights.store import (
     STATUSES,
@@ -41,6 +45,14 @@ INSIGHT_TYPES = (
     "missed_recurring",
     "anomaly",
     "cashflow_projection",
+    "system_usage",
+    "usage_gap",
+    "late_night",
+    "unexpected_shutdowns",
+    "shutdown_cluster",
+    "recurring_crash",
+    "rhythm_drift",
+    "insufficient_data",
 )
 DEFAULT_STATUSES = ("new", "accepted")  # dismissed insights are hidden unless asked for
 
@@ -152,28 +164,117 @@ def cmd_unmatched(args: argparse.Namespace) -> int:
 def cmd_analyze(args: argparse.Namespace) -> int:
     conn = _open_database()
     txns = load_transactions(conn)
-    if not txns:
-        raise CliError("No transactions yet. Run `ayin import` first.")
-    # Default: the last transaction, not today. A bank export ends on its export
-    # date; counting days after it would invent missed payments.
-    as_of = args.as_of or max(t.day for t in txns)
+    system_events = load_system_events(conn)
+    if not txns and not system_events:
+        raise CliError("No data yet. Run `ayin import` or `ayin winlog import` first.")
+    # Default: the last day of data, not today. An export ends on its export
+    # date; counting days after it would invent missed payments or gaps.
+    as_of = args.as_of or max(item.day for item in [*txns, *system_events])
     visible = transactions_as_of(txns, as_of)
-    if not visible:
-        raise CliError(f"No transactions on or before {as_of.isoformat()}.")
+    visible_events = system_events_as_of(system_events, as_of)
+    if not visible and not visible_events:
+        raise CliError(f"No data on or before {as_of.isoformat()}.")
 
-    findings = analyze(txns, as_of=as_of)
-    result = save_run(conn, findings, visible, as_of=as_of, now=_now())
-    first, last = min(t.day for t in visible), max(t.day for t in visible)
+    findings = analyze(visible, as_of=as_of, system_events=visible_events)
+    result = save_run(
+        conn, findings, visible, as_of=as_of, now=_now(), system_events=visible_events
+    )
+    days = [item.day for item in [*visible, *visible_events]]
     print(
-        f"Analysed {first.isoformat()}..{last.isoformat()} as of {as_of.isoformat()}: "
+        f"Analysed {min(days).isoformat()}..{max(days).isoformat()} as of {as_of.isoformat()}: "
         f"{len(findings)} findings ({result.new} new, {result.updated} updated, "
         f"{result.unchanged} unchanged)."
     )
+    sources = coverage(visible, visible_events, as_of=as_of)
+    if len(sources) > 1 or any(src.as_of != as_of for src in sources):
+        for src in sources:
+            print(
+                f"  {src.name}: {src.data_start.isoformat()}..{src.data_end.isoformat()}, "
+                f"{src.count} events, analysed as of {src.as_of.isoformat()}"
+            )
     if result.stale:
         print(f"{result.stale} earlier insights were not produced this time (hidden; use --all).")
     unlinked = sum(1 for t in visible if t.category == UNCATEGORIZED)
     if unlinked:
         print(f"{unlinked} transactions have no merchant: run `ayin link`, then `ayin unmatched`.")
+    return 0
+
+
+def cmd_winlog_import(args: argparse.Namespace) -> int:
+    try:
+        mapping = WinlogMapping.from_config()
+    except MappingError as exc:
+        raise CliError(f"Windows event mapping: {exc}") from None
+    conn = _open_database()
+    failed = False
+    for path in args.files:
+        if not path.is_file():
+            print(f"{path}: file not found", file=sys.stderr)
+            failed = True
+            continue
+        try:
+            result = import_winlog(conn, path, mapping)
+        except WinlogFileError as exc:
+            print(f"{path}: {exc}", file=sys.stderr)
+            failed = True
+            continue
+        except OSError as exc:
+            print(f"{path}: cannot be read ({type(exc).__name__})", file=sys.stderr)
+            failed = True
+            continue
+        print(
+            f"{path.name}: {result.inserted} imported, {result.duplicates} duplicates, "
+            f"{len(result.errors)} errors"
+        )
+        # Line number, field and reason only: record contents are never printed.
+        for error in result.errors[:MAX_ERROR_LINES]:
+            print(f"  line {error.line}: {error.message}")
+        if len(result.errors) > MAX_ERROR_LINES:
+            print(f"  ... and {len(result.errors) - MAX_ERROR_LINES} more")
+    linked = apply_winlog_mapping(conn, mapping)
+    if linked.apps_linked:
+        print(f"{linked.apps_linked} crash and hang events linked to applications.")
+    return EXIT_FAILURE if failed else 0
+
+
+def cmd_winlog_stats(args: argparse.Namespace) -> int:
+    rows = _open_database().execute(
+        "SELECT type, ts, tz_offset, ts_utc, metadata FROM events WHERE source = ?"
+        " ORDER BY ts_utc, dedup_key",
+        (WINLOG_SOURCE,),
+    ).fetchall()
+    if not rows:
+        print(
+            "No Windows events yet. Export them with scripts/export_winlog.ps1, "
+            "then run `ayin winlog import FILE`."
+        )
+        return 0
+    per_log: dict[str, list[sqlite3.Row]] = {}
+    types: Counter = Counter()
+    unmapped: Counter = Counter()
+    for row in rows:
+        meta = json.loads(row["metadata"])
+        per_log.setdefault(meta["log"], []).append(row)
+        types[row["type"]] += 1
+        if row["type"] == OTHER:
+            unmapped[(meta["log"], meta["provider"], meta["event_id"])] += 1
+
+    print(f"{len(rows)} Windows events")
+    for log, items in sorted(per_log.items()):
+        first, last = items[0], items[-1]
+        print(
+            f"  {log}: {len(items)} events, {first['ts']}{first['tz_offset']} .. "
+            f"{last['ts']}{last['tz_offset']}"
+        )
+    print("By type:")
+    for name, count in sorted(types.items(), key=lambda item: (-item[1], item[0])):
+        print(f"  {count:>6}  {name}")
+    if unmapped:
+        print(f"Most common unmapped events (log / provider / id), top {args.limit}:")
+        ranked = sorted(unmapped.items(), key=lambda item: (-item[1], item[0]))
+        for (log, provider, event_id), count in ranked[: args.limit]:
+            print(f"  {count:>6}  {log} / {provider} / {event_id}")
+        print("Map one by adding an [[event]] entry to winlog_events.toml in AYIN_DATA_DIR.")
     return 0
 
 
@@ -282,6 +383,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--profile", required=True, help="bank profile name")
     p.add_argument("--source", default="bank_csv", help="source label (default: bank_csv)")
     p.set_defaults(func=cmd_import)
+
+    winlog = sub.add_parser("winlog", help="Windows event logs (from scripts/export_winlog.ps1)")
+    wsub = winlog.add_subparsers(dest="winlog_command", required=True, metavar="ACTION")
+    p = wsub.add_parser("import", help="import export files (JSON Lines)")
+    p.add_argument("files", nargs="+", type=Path, metavar="FILE")
+    p.set_defaults(func=cmd_winlog_import)
+    p = wsub.add_parser("stats", help="counts per log and type, date range, unmapped events")
+    p.add_argument("--limit", type=int, default=15, metavar="N")
+    p.set_defaults(func=cmd_winlog_stats)
 
     p = sub.add_parser("link", help="link transactions to merchants using the rules")
     p.set_defaults(func=cmd_link)

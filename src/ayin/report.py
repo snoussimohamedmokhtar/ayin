@@ -53,15 +53,12 @@ def render_report(conn: sqlite3.Connection, month: str | None = None) -> str:
         f"Data {run['data_start']}..{run['data_end']}, analysed as of {run['as_of']}",
     ]
     if has_winlog:
-        lines += _wrapped(
-            "Sources: "
-            + "; ".join(
-                f"{src['source']} {src['data_start']}..{src['data_end']} "
-                f"({src['event_count']} events, as of {src['as_of']})"
-                for src in sources
-            ),
-            indent=0,
-        )
+        lines.append("Sources:")
+        lines += [
+            f"  {src['source']} {src['data_start']}..{src['data_end']} "
+            f"({src['event_count']} events, as of {src['as_of']})"
+            for src in sources
+        ]
     lines.append("")
     if has_bank:
         lines += _bank_sections(month, insights, in_month)
