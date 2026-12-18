@@ -1,7 +1,8 @@
 import itertools
-from datetime import date
+from datetime import UTC, date, datetime, timedelta, timezone
 
 from ayin.analysis.data import UNCATEGORIZED, Txn
+from ayin.analysis.system.data import SysEvent
 
 _ids = itertools.count(1)
 
@@ -41,3 +42,29 @@ def txn(
         entity=entity,
         category=category,
     )
+
+
+def sysev(
+    local: str, event_type: str, *, app: str | None = None, offset_hours: int = 1
+) -> SysEvent:
+    """A winlog event at local time 'YYYY-MM-DD HH:MM[:SS]' (default offset +01:00)."""
+    n = next(_ids)
+    moment = datetime.fromisoformat(local.replace(" ", "T"))
+    aware = moment.replace(tzinfo=timezone(timedelta(hours=offset_hours)))
+    return SysEvent(
+        event_id=n,
+        source="winlog",
+        dedup_key=f"System:{n}:{aware.astimezone(UTC).isoformat()}",
+        local=moment,
+        utc=aware.astimezone(UTC),
+        type=event_type,
+        provider="test",
+        app=app,
+    )
+
+
+def day_session(day: str, start: str = "08:00", end: str = "18:00", end_type="shutdown"):
+    """A boot at `start` and `end_type` at `end` on `day`; `end` < `start` means after midnight."""
+    first = date.fromisoformat(day)
+    last = first + timedelta(days=1) if end < start else first
+    return [sysev(f"{day} {start}", "boot"), sysev(f"{last.isoformat()} {end}", end_type)]
