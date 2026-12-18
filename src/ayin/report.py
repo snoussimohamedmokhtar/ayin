@@ -12,12 +12,18 @@ import textwrap
 from datetime import date
 
 from ayin.analysis.money import format_minor
-from ayin.analysis.periods import month_key
-from ayin.insights.store import Insight, latest_run, list_insights
+from ayin.analysis.periods import month_key, month_period
+from ayin.analysis.system.weeks import minutes_text
+from ayin.connectors.winlog_json import SOURCE as WINLOG_SOURCE
+from ayin.insights.store import Insight, latest_run, list_insights, run_sources
 
 WIDTH = 100
 MONTH_PATTERN = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 EVENT_TYPES = ("price_change", "missed_recurring", "anomaly")
+# System insights tied to a date range; shown in the month they overlap.
+SYSTEM_EVENT_TYPES = ("shutdown_cluster", "recurring_crash", "usage_gap")
+SYSTEM_TREND_TYPES = ("late_night", "unexpected_shutdowns", "rhythm_drift")
+SYSTEM_ANALYSES = ("late_night", "unexpected_shutdowns", "recurring_crashes", "rhythm_drift")
 REVIEW_HINT = "see `ayin insights list --status new`"
 
 
@@ -38,12 +44,34 @@ def render_report(conn: sqlite3.Connection, month: str | None = None) -> str:
     insights = list_insights(conn, statuses=("new", "accepted"))
     in_month = [i for i in insights if month_key(i.period_start) == month]
 
+    sources = run_sources(conn, run["id"])
+    has_winlog = any(source["source"] == WINLOG_SOURCE for source in sources)
+    # Runs saved before per-source tracking existed had bank data only.
+    has_bank = not sources or any(source["source"] != WINLOG_SOURCE for source in sources)
     lines = [
         f"AYIN MONTHLY REPORT  {month}",
         f"Data {run['data_start']}..{run['data_end']}, analysed as of {run['as_of']}",
-        "",
     ]
-    lines += _summary(month, [i for i in in_month if i.type == "monthly_summary"])
+    if has_winlog:
+        lines += _wrapped(
+            "Sources: "
+            + "; ".join(
+                f"{src['source']} {src['data_start']}..{src['data_end']} "
+                f"({src['event_count']} events, as of {src['as_of']})"
+                for src in sources
+            ),
+            indent=0,
+        )
+    lines.append("")
+    if has_bank:
+        lines += _bank_sections(month, insights, in_month)
+    if has_winlog:
+        lines += _system_activity(month, insights)
+    return "\n".join(lines).rstrip("\n") + "\n"
+
+
+def _bank_sections(month: str, insights: list[Insight], in_month: list[Insight]) -> list[str]:
+    lines = _summary(month, [i for i in in_month if i.type == "monthly_summary"])
     lines += _recurring([i for i in insights if i.type == "recurring"])
     for title, kind, none_text in (
         ("PRICE CHANGES", "price_change", "none"),
@@ -59,7 +87,7 @@ def render_report(conn: sqlite3.Connection, month: str | None = None) -> str:
             "",
         ]
     lines += _projection([i for i in insights if i.type == "cashflow_projection"])
-    return "\n".join(lines).rstrip("\n") + "\n"
+    return lines
 
 
 def _tag(insight: Insight) -> str:
@@ -169,3 +197,68 @@ def _projection(items: list[Insight]) -> list[str]:
         lines += _note(insight)
         lines.append("")
     return lines
+
+
+def _overlaps(insight: Insight, month: str) -> bool:
+    period = month_period(month)
+    return insight.period_start <= period.end and insight.period_end >= period.start
+
+
+def _system_activity(month: str, insights: list[Insight]) -> list[str]:
+    """Windows event-log section: the month's use, then trends as of the analysis date."""
+    lines = [f"SYSTEM ACTIVITY IN {month}"]
+    usage = [i for i in insights if i.type == "system_usage" and i.numbers["month"] == month]
+    if usage:
+        (insight,) = usage
+        n = insight.numbers
+        partial = " (partial month)" if n["partial"] else ""
+        lines += _wrapped(
+            f"Computer on {n['days_with_use']} of {n['days_in_month']} days{partial}, "
+            f"{minutes_text(n['on_minutes'])} in total, median "
+            f"{minutes_text(n['median_minutes_per_day_used'])} on days used; "
+            f"{n['sessions']} sessions"
+            + (f", {n['estimated_sessions']} with an estimated end" if n["estimated_sessions"]
+               else "")
+            + f". {_tag(insight)}"
+        )
+    else:
+        lines.append("  no Windows events in this month")
+
+    by_type = {kind: [i for i in insights if i.type == kind] for kind in SYSTEM_TREND_TYPES}
+    for insight in by_type["late_night"]:
+        nights = insight.numbers["late_nights_by_month"].get(month, 0)
+        lines += _wrapped(
+            f"Late nights ({insight.numbers['window']}) in {month}: {nights}. "
+            f"{insight.summary} {_tag(insight)}"
+        )
+    for insight in by_type["unexpected_shutdowns"]:
+        count = insight.numbers["by_month"].get(month, 0)
+        lines += _wrapped(
+            f"Unexpected shutdowns in {month}: {count}. {insight.summary} {_tag(insight)}"
+        )
+    dated = sorted(
+        (i for i in insights if i.type in SYSTEM_EVENT_TYPES and _overlaps(i, month)),
+        key=lambda i: (i.period_start, i.type, i.fingerprint),
+    )
+    for insight in dated:
+        lines += _wrapped(f"{insight.summary} {_tag(insight)}")
+    for insight in by_type["rhythm_drift"]:
+        lines += _wrapped(f"{insight.summary} {_tag(insight)}")
+    for insight in sorted(
+        (i for i in insights if i.type == "insufficient_data"
+         and i.numbers["analysis"] in SYSTEM_ANALYSES),
+        key=lambda i: i.numbers["analysis"],
+    ):
+        lines += _wrapped(f"{insight.summary} {_tag(insight)}")
+    for insight in [*by_type["late_night"], *by_type["unexpected_shutdowns"], *dated]:
+        lines += _note(insight)
+
+    earlier = [
+        i for i in insights
+        if i.type in SYSTEM_EVENT_TYPES and i.status == "new" and not _overlaps(i, month)
+    ]
+    if earlier:
+        lines.append(f"  {len(earlier)} system insights from other months are still new: "
+                     f"{REVIEW_HINT}")
+    lines.append("  (\"On\" means the computer was running, not that someone was using it.)")
+    return [*lines, ""]

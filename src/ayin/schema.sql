@@ -126,6 +126,19 @@ CREATE TABLE IF NOT EXISTS analysis_runs (
     finding_count   INTEGER NOT NULL
 );
 
+-- Per run and source label ('bank_csv', 'winlog', ...): the data range seen,
+-- and the as-of date that source's analyzers used (the earlier of the run's
+-- as_of and the source's last day of data).
+CREATE TABLE IF NOT EXISTS analysis_run_sources (
+    run_id          INTEGER NOT NULL REFERENCES analysis_runs(id),
+    source          TEXT    NOT NULL,
+    data_start      TEXT    NOT NULL,
+    data_end        TEXT    NOT NULL,
+    event_count     INTEGER NOT NULL,
+    as_of           TEXT    NOT NULL,
+    PRIMARY KEY (run_id, source)
+);
+
 -- One row per distinct finding fingerprint. Re-running analysis refreshes
 -- payload/last_seen but never status or note: a dismissed insight stays dismissed.
 CREATE TABLE IF NOT EXISTS insights (

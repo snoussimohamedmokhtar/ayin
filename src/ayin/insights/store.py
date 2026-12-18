@@ -9,12 +9,14 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 
 from ayin.analysis.data import Txn
 from ayin.analysis.findings import FINGERPRINT_VERSION, Finding
+from ayin.analysis.pipeline import coverage
+from ayin.analysis.system.data import SysEvent
 
 STATUSES = ("new", "accepted", "dismissed")
 MIN_PREFIX = 6
@@ -74,7 +76,9 @@ def _payload(finding: Finding) -> str:
     )
 
 
-def _evidence_refs(finding: Finding, by_event_id: dict[int, Txn]) -> list[tuple[str, str]]:
+def _evidence_refs(
+    finding: Finding, by_event_id: dict[int, Txn | SysEvent]
+) -> list[tuple[str, str]]:
     refs = {(by_event_id[i].source, by_event_id[i].dedup_key) for i in finding.evidence}
     return sorted(refs)
 
@@ -86,31 +90,42 @@ def save_run(
     *,
     as_of: date,
     now: datetime,
+    system_events: Sequence[SysEvent] = (),
 ) -> SaveResult:
     """Record one analysis run and upsert its findings by fingerprint (one transaction).
 
-    `txns` must be the transactions the findings were computed from: it is how
-    event ids in the evidence become (source, dedup_key) pairs.
+    `txns` and `system_events` must be what the findings were computed from: it
+    is how event ids in the evidence become (source, dedup_key) pairs.
     """
     findings = list(findings)
-    by_event_id = {t.event_id: t for t in txns}
+    by_event_id = {item.event_id: item for item in [*txns, *system_events]}
     stamp = _timestamp(now)
     counts = {"new": 0, "updated": 0, "unchanged": 0}
 
     with conn:
-        days = [t.day for t in txns]
+        # Only data up to as_of counts, whatever the caller passed in.
+        sources = coverage(txns, list(system_events), as_of=as_of)
         run_id = conn.execute(
             "INSERT INTO analysis_runs (as_of, ran_at, data_start, data_end, txn_count,"
             " finding_count) VALUES (?, ?, ?, ?, ?, ?)",
             (
                 as_of.isoformat(),
                 stamp,
-                min(days).isoformat() if days else None,
-                max(days).isoformat() if days else None,
-                len(txns),
+                min(c.data_start for c in sources).isoformat() if sources else None,
+                max(c.data_end for c in sources).isoformat() if sources else None,
+                sum(1 for t in txns if t.day <= as_of),
                 len(findings),
             ),
         ).lastrowid
+        conn.executemany(
+            "INSERT INTO analysis_run_sources (run_id, source, data_start, data_end,"
+            " event_count, as_of) VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                (run_id, c.name, c.data_start.isoformat(), c.data_end.isoformat(), c.count,
+                 c.as_of.isoformat())
+                for c in sources
+            ],
+        )
 
         for finding in findings:
             payload = _payload(finding)
@@ -199,6 +214,13 @@ def _write_evidence(conn: sqlite3.Connection, insight_id: int, refs: list[tuple[
 
 def latest_run(conn: sqlite3.Connection) -> sqlite3.Row | None:
     return conn.execute("SELECT * FROM analysis_runs ORDER BY id DESC LIMIT 1").fetchone()
+
+
+def run_sources(conn: sqlite3.Connection, run_id: int) -> list[sqlite3.Row]:
+    """Per source label: data range, event count and effective as-of of one run."""
+    return conn.execute(
+        "SELECT * FROM analysis_run_sources WHERE run_id = ? ORDER BY source", (run_id,)
+    ).fetchall()
 
 
 def list_insights(
