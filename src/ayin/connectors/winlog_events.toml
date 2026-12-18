@@ -1,0 +1,72 @@
+# Windows event-id mapping for the winlog connector.
+#
+# Event ids are only unique within one provider, so every entry names the log,
+# the provider and the ids. Anything not listed here is imported with type
+# "other". A user file at AYIN_DATA_DIR/winlog_events.toml is read first, and
+# its entries replace these for the same (log, provider, id).
+#
+# Fields: type (one of the known types), log ("System" or "Application"),
+# provider, ids (list of whole numbers), app (optional, true when the record's
+# "app" field names the application involved; it then becomes an entity).
+
+[[event]]
+type = "boot"
+log = "System"
+provider = "Microsoft-Windows-Kernel-General"
+ids = [12]  # The operating system started. (EventLog 6005 stays "other": one boot, one count.)
+
+[[event]]
+type = "shutdown"
+log = "System"
+provider = "Microsoft-Windows-Kernel-General"
+ids = [13]  # The operating system is shutting down. (EventLog 6006 stays "other".)
+
+[[event]]
+type = "unexpected_shutdown"
+log = "System"
+provider = "Microsoft-Windows-Kernel-Power"
+ids = [41]  # Rebooted without cleanly shutting down; logged at the next boot. (EventLog 6008 stays "other".)
+
+[[event]]
+type = "sleep"
+log = "System"
+provider = "Microsoft-Windows-Kernel-Power"
+ids = [42, 506]  # 42: entering sleep or hibernate. 506: entering Modern Standby.
+
+[[event]]
+type = "wake"
+log = "System"
+provider = "Microsoft-Windows-Power-Troubleshooter"
+ids = [1]  # The system returned from a low power state.
+
+[[event]]
+type = "wake"
+log = "System"
+provider = "Microsoft-Windows-Kernel-Power"
+ids = [507]  # Leaving Modern Standby.
+
+[[event]]
+type = "app_crash"
+log = "Application"
+provider = "Application Error"
+ids = [1000]
+app = true
+
+[[event]]
+type = "app_hang"
+log = "Application"
+provider = "Application Hang"
+ids = [1002]
+app = true
+
+[[event]]
+type = "update_installed"
+log = "System"
+provider = "Microsoft-Windows-WindowsUpdateClient"
+ids = [19]
+
+[[event]]
+type = "update_failed"
+log = "System"
+provider = "Microsoft-Windows-WindowsUpdateClient"
+ids = [20]

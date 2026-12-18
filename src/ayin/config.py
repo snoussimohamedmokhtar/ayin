@@ -8,6 +8,7 @@ from pathlib import Path
 DATA_DIR_ENV = "AYIN_DATA_DIR"
 USER_MERCHANT_RULES_FILE = "merchant_rules.toml"
 USER_PROFILES_DIR = "profiles"
+USER_WINLOG_MAPPING_FILE = "winlog_events.toml"
 DATABASE_FILE = "ayin.db"
 
 
@@ -22,6 +23,15 @@ def user_merchant_rules_path() -> Path | None:
     if base is None:
         return None
     path = base / USER_MERCHANT_RULES_FILE
+    return path if path.is_file() else None
+
+
+def user_winlog_mapping_path() -> Path | None:
+    """The user's Windows event-id mapping file, or None if it doesn't exist."""
+    base = data_dir()
+    if base is None:
+        return None
+    path = base / USER_WINLOG_MAPPING_FILE
     return path if path.is_file() else None
 
 
