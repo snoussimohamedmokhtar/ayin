@@ -1,0 +1,470 @@
+{"format": "ayin-winlog", "version": 1, "start": "2026-10-19T00:00:00+01:00", "end": "2026-11-30T06:00:00+01:00", "fields": ["time", "log", "record_id", "provider", "event_id", "level", "app"]}
+{"time": "2026-10-19T07:52:00+01:00", "log": "System", "record_id": 50344, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-10-19T07:52:04+01:00", "log": "System", "record_id": 50345, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-10-19T08:34:31+01:00", "log": "System", "record_id": 50346, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-19T12:35:00+01:00", "log": "System", "record_id": 50347, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-10-19T13:33:00+01:00", "log": "System", "record_id": 50348, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-10-19T13:37:02+01:00", "log": "System", "record_id": 50349, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-19T13:38:13+01:00", "log": "System", "record_id": 50350, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-19T15:14:29+01:00", "log": "System", "record_id": 50351, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-19T16:11:07+01:00", "log": "System", "record_id": 50352, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-19T18:53:58+01:00", "log": "System", "record_id": 50353, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-10-19T18:54:00+01:00", "log": "System", "record_id": 50354, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-10-20T08:23:00+01:00", "log": "System", "record_id": 50355, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-10-20T08:23:04+01:00", "log": "System", "record_id": 50356, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-10-20T10:34:27+01:00", "log": "System", "record_id": 50357, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-20T12:34:00+01:00", "log": "System", "record_id": 50358, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-10-20T13:31:00+01:00", "log": "System", "record_id": 50359, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-10-20T13:42:48+01:00", "log": "System", "record_id": 50360, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-20T15:12:40+01:00", "log": "System", "record_id": 50361, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-20T15:28:56+01:00", "log": "System", "record_id": 50362, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-20T17:31:30+01:00", "log": "System", "record_id": 50363, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-20T19:24:58+01:00", "log": "System", "record_id": 50364, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-10-20T19:25:00+01:00", "log": "System", "record_id": 50365, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-10-21T08:07:00+01:00", "log": "System", "record_id": 50366, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-10-21T08:07:04+01:00", "log": "System", "record_id": 50367, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-10-21T10:21:36+01:00", "log": "System", "record_id": 50368, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-21T12:31:00+01:00", "log": "System", "record_id": 50369, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-10-21T13:21:00+01:00", "log": "System", "record_id": 50370, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-10-21T13:24:16+01:00", "log": "System", "record_id": 50371, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-21T13:32:20+01:00", "log": "System", "record_id": 50372, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-21T14:09:02+01:00", "log": "System", "record_id": 50373, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-21T15:43:04+01:00", "log": "System", "record_id": 50374, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-21T18:43:58+01:00", "log": "System", "record_id": 50375, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-10-21T18:44:00+01:00", "log": "System", "record_id": 50376, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-10-22T08:05:00+01:00", "log": "System", "record_id": 50377, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-10-22T08:05:04+01:00", "log": "System", "record_id": 50378, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-10-22T09:07:19+01:00", "log": "System", "record_id": 50379, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-22T10:08:59+01:00", "log": "System", "record_id": 50380, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-22T11:03:04+01:00", "log": "System", "record_id": 50381, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-22T11:41:39+01:00", "log": "System", "record_id": 50382, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-22T12:25:00+01:00", "log": "System", "record_id": 50383, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-10-22T13:23:00+01:00", "log": "System", "record_id": 50384, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-10-22T18:18:36+01:00", "log": "System", "record_id": 50385, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-22T20:58:58+01:00", "log": "System", "record_id": 50386, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-10-22T20:59:00+01:00", "log": "System", "record_id": 50387, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-10-23T08:24:00+01:00", "log": "System", "record_id": 50388, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-10-23T08:24:04+01:00", "log": "System", "record_id": 50389, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-10-23T08:56:27+01:00", "log": "System", "record_id": 50390, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-23T12:26:00+01:00", "log": "System", "record_id": 50391, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-10-23T13:16:00+01:00", "log": "System", "record_id": 50392, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-10-23T13:55:07+01:00", "log": "System", "record_id": 50393, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-23T14:51:42+01:00", "log": "System", "record_id": 50394, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-23T17:55:48+01:00", "log": "System", "record_id": 50395, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-23T19:00:58+01:00", "log": "System", "record_id": 50396, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-10-23T19:01:00+01:00", "log": "System", "record_id": 50397, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-10-24T09:57:00+01:00", "log": "System", "record_id": 50398, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-10-24T09:57:04+01:00", "log": "System", "record_id": 50399, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-10-24T16:26:48+01:00", "log": "System", "record_id": 50400, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-24T16:49:59+01:00", "log": "System", "record_id": 50401, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-24T16:57:32+01:00", "log": "System", "record_id": 50402, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-24T17:31:36+01:00", "log": "System", "record_id": 50403, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-24T20:57:58+01:00", "log": "System", "record_id": 50404, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-10-24T20:58:00+01:00", "log": "System", "record_id": 50405, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-10-25T09:45:00+01:00", "log": "System", "record_id": 50406, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-10-25T09:45:04+01:00", "log": "System", "record_id": 50407, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-10-25T12:02:45+01:00", "log": "System", "record_id": 50408, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-25T13:06:23+01:00", "log": "System", "record_id": 50409, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-25T19:39:01+01:00", "log": "System", "record_id": 50410, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-25T23:52:24+01:00", "log": "System", "record_id": 50411, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-26T00:12:58+01:00", "log": "System", "record_id": 50412, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-10-26T00:13:00+01:00", "log": "System", "record_id": 50413, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-10-26T07:46:00+01:00", "log": "System", "record_id": 50414, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-10-26T07:46:04+01:00", "log": "System", "record_id": 50415, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-10-26T08:05:07+01:00", "log": "System", "record_id": 50416, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-26T08:12:31+01:00", "log": "System", "record_id": 50417, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-26T10:28:18+01:00", "log": "System", "record_id": 50418, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-26T11:56:18+01:00", "log": "System", "record_id": 50419, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-26T12:25:29+01:00", "log": "System", "record_id": 50420, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-26T12:33:00+01:00", "log": "System", "record_id": 50421, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-10-26T13:33:00+01:00", "log": "System", "record_id": 50422, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-10-26T21:18:58+01:00", "log": "System", "record_id": 50423, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-10-26T21:19:00+01:00", "log": "System", "record_id": 50424, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-10-27T08:19:00+01:00", "log": "System", "record_id": 50425, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-10-27T08:19:04+01:00", "log": "System", "record_id": 50426, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-10-27T09:57:41+01:00", "log": "System", "record_id": 50427, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-27T10:51:27+01:00", "log": "System", "record_id": 50428, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-27T12:31:00+01:00", "log": "System", "record_id": 50429, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-10-27T13:25:00+01:00", "log": "System", "record_id": 50430, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-10-27T19:08:25+01:00", "log": "System", "record_id": 50431, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-27T19:44:36+01:00", "log": "System", "record_id": 50432, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-27T23:37:00+01:00", "log": "System", "record_id": 50433, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-28T00:20:58+01:00", "log": "System", "record_id": 50434, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-10-28T00:21:00+01:00", "log": "System", "record_id": 50435, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-10-28T07:56:00+01:00", "log": "System", "record_id": 50436, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-10-28T07:56:04+01:00", "log": "System", "record_id": 50437, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-10-28T08:58:26+01:00", "log": "System", "record_id": 50438, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-28T12:25:00+01:00", "log": "System", "record_id": 50439, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-10-28T13:25:00+01:00", "log": "System", "record_id": 50440, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-10-28T13:43:47+01:00", "log": "System", "record_id": 50441, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-28T14:09:08+01:00", "log": "System", "record_id": 50442, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-28T17:25:28+01:00", "log": "System", "record_id": 50443, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-28T19:28:24+01:00", "log": "System", "record_id": 50444, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-28T20:50:58+01:00", "log": "System", "record_id": 50445, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-10-28T20:51:00+01:00", "log": "System", "record_id": 50446, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-10-29T08:27:00+01:00", "log": "System", "record_id": 50447, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-10-29T08:27:04+01:00", "log": "System", "record_id": 50448, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-10-29T09:31:40+01:00", "log": "System", "record_id": 50449, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-29T12:25:00+01:00", "log": "System", "record_id": 50450, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-10-29T13:25:00+01:00", "log": "System", "record_id": 50451, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-10-29T17:01:57+01:00", "log": "System", "record_id": 50452, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-29T20:49:48+01:00", "log": "System", "record_id": 50453, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-29T22:04:58+01:00", "log": "System", "record_id": 50454, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-10-29T22:05:00+01:00", "log": "System", "record_id": 50455, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-10-30T08:17:00+01:00", "log": "System", "record_id": 50456, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-10-30T08:17:04+01:00", "log": "System", "record_id": 50457, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-10-30T11:57:31+01:00", "log": "System", "record_id": 50458, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-30T12:27:00+01:00", "log": "System", "record_id": 50459, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-10-30T13:23:00+01:00", "log": "System", "record_id": 50460, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-10-30T14:33:23+01:00", "log": "System", "record_id": 50461, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-30T18:31:24+01:00", "log": "System", "record_id": 50462, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-30T22:09:58+01:00", "log": "System", "record_id": 50463, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-10-30T22:10:00+01:00", "log": "System", "record_id": 50464, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-10-31T09:53:00+01:00", "log": "System", "record_id": 50465, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-10-31T09:53:04+01:00", "log": "System", "record_id": 50466, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-10-31T12:46:53+01:00", "log": "System", "record_id": 50467, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-31T13:19:14+01:00", "log": "System", "record_id": 50468, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-31T15:34:59+01:00", "log": "System", "record_id": 50469, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-31T18:13:46+01:00", "log": "System", "record_id": 50470, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-31T18:31:48+01:00", "log": "System", "record_id": 50471, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-31T19:53:25+01:00", "log": "System", "record_id": 50472, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-10-31T20:00:58+01:00", "log": "System", "record_id": 50473, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-10-31T20:01:00+01:00", "log": "System", "record_id": 50474, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-02T08:25:00+01:00", "log": "System", "record_id": 50475, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-02T08:25:04+01:00", "log": "System", "record_id": 50476, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-02T12:27:00+01:00", "log": "System", "record_id": 50477, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-11-02T13:24:00+01:00", "log": "System", "record_id": 50478, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-11-02T14:53:08+01:00", "log": "System", "record_id": 50479, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-02T15:52:00+01:00", "log": "System", "record_id": 50480, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-02T17:57:30+01:00", "log": "System", "record_id": 50481, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-02T20:14:58+01:00", "log": "System", "record_id": 50482, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-02T20:15:00+01:00", "log": "System", "record_id": 50483, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-03T07:47:00+01:00", "log": "System", "record_id": 50484, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-03T07:47:04+01:00", "log": "System", "record_id": 50485, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-03T10:18:41+01:00", "log": "System", "record_id": 50486, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-03T12:27:00+01:00", "log": "System", "record_id": 50487, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-11-03T13:18:00+01:00", "log": "System", "record_id": 50488, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-11-03T14:35:11+01:00", "log": "System", "record_id": 50489, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-03T17:45:10+01:00", "log": "System", "record_id": 50490, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-03T21:06:27+01:00", "log": "System", "record_id": 50491, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-03T21:12:58+01:00", "log": "System", "record_id": 50492, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-03T21:13:00+01:00", "log": "System", "record_id": 50493, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-04T08:30:00+01:00", "log": "System", "record_id": 50494, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-04T08:30:04+01:00", "log": "System", "record_id": 50495, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-04T12:26:00+01:00", "log": "System", "record_id": 50496, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-11-04T13:16:00+01:00", "log": "System", "record_id": 50497, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-11-04T14:06:00+01:00", "log": "System", "record_id": 50498, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-04T18:56:27+01:00", "log": "System", "record_id": 50499, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-04T19:07:07+01:00", "log": "System", "record_id": 50500, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-04T21:10:46+01:00", "log": "System", "record_id": 50501, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-04T21:38:58+01:00", "log": "System", "record_id": 50502, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-04T21:39:00+01:00", "log": "System", "record_id": 50503, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-05T07:47:00+01:00", "log": "System", "record_id": 50504, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-05T07:47:04+01:00", "log": "System", "record_id": 50505, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-05T09:21:25+01:00", "log": "System", "record_id": 50506, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-05T09:42:36+01:00", "log": "System", "record_id": 50507, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-05T10:22:59+01:00", "log": "System", "record_id": 50508, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-05T12:31:00+01:00", "log": "System", "record_id": 50509, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-11-05T13:29:00+01:00", "log": "System", "record_id": 50510, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-11-05T17:03:42+01:00", "log": "System", "record_id": 50511, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-05T20:09:58+01:00", "log": "System", "record_id": 50512, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-05T20:10:00+01:00", "log": "System", "record_id": 50513, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-06T08:09:00+01:00", "log": "System", "record_id": 50514, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-06T08:09:04+01:00", "log": "System", "record_id": 50515, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-06T08:55:25+01:00", "log": "System", "record_id": 50516, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-06T11:07:10+01:00", "log": "System", "record_id": 50517, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-06T11:37:17+01:00", "log": "System", "record_id": 50518, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-06T12:33:00+01:00", "log": "System", "record_id": 50519, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-11-06T13:27:00+01:00", "log": "System", "record_id": 50520, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-11-06T13:29:56+01:00", "log": "System", "record_id": 50521, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-06T18:57:24+01:00", "log": "System", "record_id": 50522, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-06T19:54:58+01:00", "log": "System", "record_id": 50523, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-06T19:55:00+01:00", "log": "System", "record_id": 50524, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-07T09:48:00+01:00", "log": "System", "record_id": 50525, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-07T09:48:04+01:00", "log": "System", "record_id": 50526, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-07T09:59:19+01:00", "log": "System", "record_id": 50527, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-07T12:15:22+01:00", "log": "System", "record_id": 50528, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-07T13:15:06+01:00", "log": "System", "record_id": 50529, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-07T16:19:10+01:00", "log": "System", "record_id": 50530, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-07T16:53:28+01:00", "log": "System", "record_id": 50531, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-07T20:47:58+01:00", "log": "System", "record_id": 50532, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-07T20:48:00+01:00", "log": "System", "record_id": 50533, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-08T10:24:00+01:00", "log": "System", "record_id": 50534, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-08T10:24:04+01:00", "log": "System", "record_id": 50535, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-08T10:57:14+01:00", "log": "System", "record_id": 50536, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-08T13:31:39+01:00", "log": "System", "record_id": 50537, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-08T16:53:28+01:00", "log": "System", "record_id": 50538, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-08T18:06:38+01:00", "log": "System", "record_id": 50539, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-08T19:48:49+01:00", "log": "System", "record_id": 50540, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-08T20:11:57+01:00", "log": "System", "record_id": 50541, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-08T21:04:58+01:00", "log": "System", "record_id": 50542, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-08T21:05:00+01:00", "log": "System", "record_id": 50543, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-09T07:56:00+01:00", "log": "System", "record_id": 50544, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-09T07:56:04+01:00", "log": "System", "record_id": 50545, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-09T08:28:02+01:00", "log": "System", "record_id": 50546, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-09T10:04:27+01:00", "log": "System", "record_id": 50547, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-09T12:33:00+01:00", "log": "System", "record_id": 50548, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-11-09T13:25:00+01:00", "log": "System", "record_id": 50549, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-11-09T17:19:30+01:00", "log": "System", "record_id": 50550, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-10T00:06:03+01:00", "log": "System", "record_id": 50551, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-10T01:09:58+01:00", "log": "System", "record_id": 50552, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-10T01:10:00+01:00", "log": "System", "record_id": 50553, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-10T08:27:00+01:00", "log": "System", "record_id": 50554, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-10T08:27:04+01:00", "log": "System", "record_id": 50555, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-10T08:39:00+01:00", "log": "System", "record_id": 50556, "provider": "Microsoft-Windows-WindowsUpdateClient", "event_id": 19, "level": 4, "app": null}
+{"time": "2026-11-10T09:37:28+01:00", "log": "System", "record_id": 50557, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-10T12:24:08+01:00", "log": "System", "record_id": 50558, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-10T12:35:00+01:00", "log": "System", "record_id": 50559, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-11-10T13:25:00+01:00", "log": "System", "record_id": 50560, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-11-10T13:58:34+01:00", "log": "System", "record_id": 50561, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-10T15:09:57+01:00", "log": "System", "record_id": 50562, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-10T18:09:13+01:00", "log": "System", "record_id": 50563, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-11T01:59:58+01:00", "log": "System", "record_id": 50564, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-11T02:00:00+01:00", "log": "System", "record_id": 50565, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-11T07:54:00+01:00", "log": "System", "record_id": 50566, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-11T07:54:04+01:00", "log": "System", "record_id": 50567, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-11T09:51:04+01:00", "log": "System", "record_id": 50568, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-11T09:52:18+01:00", "log": "System", "record_id": 50569, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-11T12:34:00+01:00", "log": "System", "record_id": 50570, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-11-11T13:27:00+01:00", "log": "System", "record_id": 50571, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-11-11T13:51:23+01:00", "log": "System", "record_id": 50572, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-11T16:44:16+01:00", "log": "System", "record_id": 50573, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-12T01:45:58+01:00", "log": "System", "record_id": 50574, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-12T01:46:00+01:00", "log": "System", "record_id": 50575, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-12T09:00:00+01:00", "log": "System", "record_id": 
+{"time": "2026-11-12T09:05:00+01:00", "log": "System", "record_id": 1, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null, "user": "someone"}
+{"time": "2026-11-12T09:10:00+01:00", "log": "System", "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-12T07:49:00+01:00", "log": "System", "record_id": 50576, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-12T07:49:04+01:00", "log": "System", "record_id": 50577, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-12T09:58:23+01:00", "log": "System", "record_id": 50578, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-12T12:29:00+01:00", "log": "System", "record_id": 50579, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-11-12T13:28:00+01:00", "log": "System", "record_id": 50580, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-11-12T14:09:53+01:00", "log": "System", "record_id": 50581, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-12T16:28:09+01:00", "log": "System", "record_id": 50582, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-12T19:37:17+01:00", "log": "System", "record_id": 50583, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-13T00:23:24+01:00", "log": "System", "record_id": 50584, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-13T01:17:58+01:00", "log": "System", "record_id": 50585, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-13T01:18:00+01:00", "log": "System", "record_id": 50586, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-13T08:16:00+01:00", "log": "System", "record_id": 50587, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-13T08:16:04+01:00", "log": "System", "record_id": 50588, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-13T12:33:00+01:00", "log": "System", "record_id": 50589, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-11-13T13:31:00+01:00", "log": "System", "record_id": 50590, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-11-13T14:33:57+01:00", "log": "System", "record_id": 50591, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-13T14:48:46+01:00", "log": "System", "record_id": 50592, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-13T16:35:00+01:00", "log": "System", "record_id": 50593, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-13T18:56:19+01:00", "log": "System", "record_id": 50594, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-13T18:59:58+01:00", "log": "System", "record_id": 50595, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-13T19:00:00+01:00", "log": "System", "record_id": 50596, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-14T09:35:00+01:00", "log": "System", "record_id": 50597, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-14T09:35:04+01:00", "log": "System", "record_id": 50598, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-14T18:36:28+01:00", "log": "System", "record_id": 50599, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-14T23:45:44+01:00", "log": "System", "record_id": 50600, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-15T00:19:00+01:00", "log": "System", "record_id": 50601, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-15T00:37:58+01:00", "log": "System", "record_id": 50602, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-15T00:38:00+01:00", "log": "System", "record_id": 50603, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-15T09:49:00+01:00", "log": "System", "record_id": 50604, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-15T09:49:04+01:00", "log": "System", "record_id": 50605, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-15T12:53:52+01:00", "log": "System", "record_id": 50606, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-15T15:44:59+01:00", "log": "System", "record_id": 50607, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-15T17:42:30+01:00", "log": "System", "record_id": 50608, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-15T19:02:59+01:00", "log": "System", "record_id": 50609, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-16T01:02:58+01:00", "log": "System", "record_id": 50610, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-16T01:03:00+01:00", "log": "System", "record_id": 50611, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-16T08:20:00+01:00", "log": "System", "record_id": 50612, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-16T08:20:04+01:00", "log": "System", "record_id": 50613, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-16T11:34:03+01:00", "log": "System", "record_id": 50614, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-16T11:55:36+01:00", "log": "System", "record_id": 50615, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-16T12:21:29+01:00", "log": "System", "record_id": 50616, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-16T12:30:00+01:00", "log": "System", "record_id": 50617, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-11-16T13:30:00+01:00", "log": "System", "record_id": 50618, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-11-16T14:03:37+01:00", "log": "System", "record_id": 50619, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-16T15:41:15+01:00", "log": "System", "record_id": 50620, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-16T16:46:43+01:00", "log": "System", "record_id": 50621, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-16T19:53:58+01:00", "log": "System", "record_id": 50622, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-16T19:54:00+01:00", "log": "System", "record_id": 50623, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-17T08:29:00+01:00", "log": "System", "record_id": 50624, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-17T08:29:04+01:00", "log": "System", "record_id": 50625, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-17T11:18:37+01:00", "log": "System", "record_id": 50626, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-17T12:22:31+01:00", "log": "System", "record_id": 50627, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-17T12:30:00+01:00", "log": "System", "record_id": 50628, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-11-17T13:26:00+01:00", "log": "System", "record_id": 50629, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-11-17T16:32:25+01:00", "log": "System", "record_id": 50630, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-17T18:48:50+01:00", "log": "System", "record_id": 50631, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-17T20:27:26+01:00", "log": "System", "record_id": 50632, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-17T22:01:35+01:00", "log": "System", "record_id": 50633, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-18T01:13:58+01:00", "log": "System", "record_id": 50634, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-18T01:14:00+01:00", "log": "System", "record_id": 50635, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-18T07:53:00+01:00", "log": "System", "record_id": 50636, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-18T07:53:04+01:00", "log": "System", "record_id": 50637, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-18T12:29:00+01:00", "log": "System", "record_id": 50638, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-11-18T13:24:00+01:00", "log": "System", "record_id": 50639, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-11-18T13:43:33+01:00", "log": "System", "record_id": 50640, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-18T23:12:47+01:00", "log": "System", "record_id": 50641, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-19T01:24:58+01:00", "log": "System", "record_id": 50642, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-19T01:25:00+01:00", "log": "System", "record_id": 50643, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-19T08:13:00+01:00", "log": "System", "record_id": 50644, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-19T08:13:04+01:00", "log": "System", "record_id": 50645, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-19T10:50:42+01:00", "log": "System", "record_id": 50646, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-19T12:27:00+01:00", "log": "System", "record_id": 50647, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-11-19T13:25:00+01:00", "log": "System", "record_id": 50648, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-11-19T14:16:22+01:00", "log": "System", "record_id": 50649, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-19T18:27:05+01:00", "log": "System", "record_id": 50650, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-19T22:17:41+01:00", "log": "System", "record_id": 50651, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-20T01:02:58+01:00", "log": "System", "record_id": 50652, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-20T01:03:00+01:00", "log": "System", "record_id": 50653, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-20T07:52:00+01:00", "log": "System", "record_id": 50654, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-20T07:52:04+01:00", "log": "System", "record_id": 50655, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-20T08:16:43+01:00", "log": "System", "record_id": 50656, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-20T12:29:00+01:00", "log": "System", "record_id": 50657, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-11-20T13:28:00+01:00", "log": "System", "record_id": 50658, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-11-20T15:09:18+01:00", "log": "System", "record_id": 50659, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-20T15:11:15+01:00", "log": "System", "record_id": 50660, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-20T17:53:27+01:00", "log": "System", "record_id": 50661, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-20T19:24:36+01:00", "log": "System", "record_id": 50662, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-20T20:55:34+01:00", "log": "System", "record_id": 50663, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-21T01:03:58+01:00", "log": "System", "record_id": 50664, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-21T01:04:00+01:00", "log": "System", "record_id": 50665, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-21T09:51:00+01:00", "log": "System", "record_id": 50666, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-21T09:51:04+01:00", "log": "System", "record_id": 50667, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-21T11:35:46+01:00", "log": "System", "record_id": 50668, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-21T15:59:54+01:00", "log": "System", "record_id": 50669, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-21T18:52:19+01:00", "log": "System", "record_id": 50670, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-21T22:12:46+01:00", "log": "System", "record_id": 50671, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-21T22:13:50+01:00", "log": "System", "record_id": 50672, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-21T23:49:56+01:00", "log": "System", "record_id": 50673, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-22T01:55:58+01:00", "log": "System", "record_id": 50674, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-22T01:56:00+01:00", "log": "System", "record_id": 50675, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-22T10:24:00+01:00", "log": "System", "record_id": 50676, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-22T10:24:04+01:00", "log": "System", "record_id": 50677, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-22T16:25:56+01:00", "log": "System", "record_id": 50678, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-22T16:49:39+01:00", "log": "System", "record_id": 50679, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-22T18:08:35+01:00", "log": "System", "record_id": 50680, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-22T22:13:02+01:00", "log": "System", "record_id": 50681, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-23T01:50:58+01:00", "log": "System", "record_id": 50682, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-23T01:51:00+01:00", "log": "System", "record_id": 50683, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-23T07:48:00+01:00", "log": "System", "record_id": 50684, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-23T07:48:04+01:00", "log": "System", "record_id": 50685, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-23T10:11:38+01:00", "log": "System", "record_id": 50686, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-23T12:24:26+01:00", "log": "System", "record_id": 50687, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-23T12:27:00+01:00", "log": "System", "record_id": 50688, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-11-23T13:17:00+01:00", "log": "System", "record_id": 50689, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-11-23T13:53:49+01:00", "log": "System", "record_id": 50690, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-23T17:59:29+01:00", "log": "System", "record_id": 50691, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-23T20:35:26+01:00", "log": "System", "record_id": 50692, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-24T01:20:58+01:00", "log": "System", "record_id": 50693, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-24T01:21:00+01:00", "log": "System", "record_id": 50694, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-24T08:22:00+01:00", "log": "System", "record_id": 50695, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-24T08:22:04+01:00", "log": "System", "record_id": 50696, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-24T08:35:50+01:00", "log": "System", "record_id": 50697, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-24T09:03:57+01:00", "log": "System", "record_id": 50698, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-24T12:34:00+01:00", "log": "System", "record_id": 50699, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-11-24T13:30:00+01:00", "log": "System", "record_id": 50700, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-11-24T14:33:00+01:00", "log": "System", "record_id": 50701, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-24T17:10:28+01:00", "log": "System", "record_id": 50702, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-24T23:52:52+01:00", "log": "System", "record_id": 50703, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-25T00:34:13+01:00", "log": "System", "record_id": 50704, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-25T01:51:58+01:00", "log": "System", "record_id": 50705, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-25T01:52:00+01:00", "log": "System", "record_id": 50706, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-25T07:59:00+01:00", "log": "System", "record_id": 50707, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-25T07:59:04+01:00", "log": "System", "record_id": 50708, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-25T08:19:25+01:00", "log": "System", "record_id": 50709, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-25T11:48:31+01:00", "log": "System", "record_id": 50710, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-25T12:26:00+01:00", "log": "System", "record_id": 50711, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-11-25T13:26:00+01:00", "log": "System", "record_id": 50712, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-11-25T13:56:44+01:00", "log": "System", "record_id": 50713, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-25T22:11:43+01:00", "log": "System", "record_id": 50714, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-25T22:23:42+01:00", "log": "System", "record_id": 50715, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-26T01:50:58+01:00", "log": "System", "record_id": 50716, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-26T01:51:00+01:00", "log": "System", "record_id": 50717, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-26T08:14:00+01:00", "log": "System", "record_id": 50718, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-26T08:14:04+01:00", "log": "System", "record_id": 50719, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-26T09:41:16+01:00", "log": "System", "record_id": 50720, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-26T11:39:58+01:00", "log": "System", "record_id": 50721, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-26T12:29:00+01:00", "log": "System", "record_id": 50722, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-11-26T13:28:00+01:00", "log": "System", "record_id": 50723, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-11-26T18:03:41+01:00", "log": "System", "record_id": 50724, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-26T18:22:02+01:00", "log": "System", "record_id": 50725, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-26T20:51:19+01:00", "log": "System", "record_id": 50726, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-27T01:34:58+01:00", "log": "System", "record_id": 50727, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-27T01:35:00+01:00", "log": "System", "record_id": 50728, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-27T07:45:00+01:00", "log": "System", "record_id": 50729, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-27T07:45:04+01:00", "log": "System", "record_id": 50730, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-27T10:52:32+01:00", "log": "System", "record_id": 50731, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-27T11:31:24+01:00", "log": "System", "record_id": 50732, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-27T12:27:00+01:00", "log": "System", "record_id": 50733, "provider": "Microsoft-Windows-Kernel-Power", "event_id": 42, "level": 4, "app": null}
+{"time": "2026-11-27T13:22:00+01:00", "log": "System", "record_id": 50734, "provider": "Microsoft-Windows-Power-Troubleshooter", "event_id": 1, "level": 4, "app": null}
+{"time": "2026-11-27T16:12:13+01:00", "log": "System", "record_id": 50735, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-27T18:48:00+01:00", "log": "System", "record_id": 50736, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-27T18:53:58+01:00", "log": "System", "record_id": 50737, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-27T18:54:00+01:00", "log": "System", "record_id": 50738, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-28T10:15:00+01:00", "log": "System", "record_id": 50739, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-28T10:15:04+01:00", "log": "System", "record_id": 50740, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-28T17:51:31+01:00", "log": "System", "record_id": 50741, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-28T20:35:59+01:00", "log": "System", "record_id": 50742, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-28T23:13:30+01:00", "log": "System", "record_id": 50743, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-29T01:08:58+01:00", "log": "System", "record_id": 50744, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-29T01:09:00+01:00", "log": "System", "record_id": 50745, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-11-29T10:03:00+01:00", "log": "System", "record_id": 50746, "provider": "Microsoft-Windows-Kernel-General", "event_id": 12, "level": 4, "app": null}
+{"time": "2026-11-29T10:03:04+01:00", "log": "System", "record_id": 50747, "provider": "EventLog", "event_id": 6005, "level": 4, "app": null}
+{"time": "2026-11-29T10:34:54+01:00", "log": "System", "record_id": 50748, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-29T12:02:01+01:00", "log": "System", "record_id": 50749, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-29T14:59:52+01:00", "log": "System", "record_id": 50750, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-29T17:42:14+01:00", "log": "System", "record_id": 50751, "provider": "Service Control Manager", "event_id": 7036, "level": 4, "app": null}
+{"time": "2026-11-29T21:23:58+01:00", "log": "System", "record_id": 50752, "provider": "EventLog", "event_id": 6006, "level": 4, "app": null}
+{"time": "2026-11-29T21:24:00+01:00", "log": "System", "record_id": 50753, "provider": "Microsoft-Windows-Kernel-General", "event_id": 13, "level": 4, "app": null}
+{"time": "2026-10-19T07:53:00+01:00", "log": "Application", "record_id": 20035, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-10-19T14:10:00+01:00", "log": "Application", "record_id": 20036, "provider": "Application Error", "event_id": 1000, "level": 2, "app": "photoeditor.exe"}
+{"time": "2026-10-19T14:10:30+01:00", "log": "Application", "record_id": 20037, "provider": "Windows Error Reporting", "event_id": 1001, "level": 4, "app": null}
+{"time": "2026-10-19T16:45:00+01:00", "log": "Application", "record_id": 20038, "provider": "Application Error", "event_id": 1000, "level": 2, "app": "photoeditor.exe"}
+{"time": "2026-10-19T16:45:30+01:00", "log": "Application", "record_id": 20039, "provider": "Windows Error Reporting", "event_id": 1001, "level": 4, "app": null}
+{"time": "2026-10-20T08:24:00+01:00", "log": "Application", "record_id": 20040, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-10-21T08:08:00+01:00", "log": "Application", "record_id": 20041, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-10-21T15:20:00+01:00", "log": "Application", "record_id": 20042, "provider": "Application Error", "event_id": 1000, "level": 2, "app": "photoeditor.exe"}
+{"time": "2026-10-21T15:20:30+01:00", "log": "Application", "record_id": 20043, "provider": "Windows Error Reporting", "event_id": 1001, "level": 4, "app": null}
+{"time": "2026-10-22T08:06:00+01:00", "log": "Application", "record_id": 20044, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-10-22T10:05:00+01:00", "log": "Application", "record_id": 20045, "provider": "Application Error", "event_id": 1000, "level": 2, "app": "photoeditor.exe"}
+{"time": "2026-10-22T10:05:30+01:00", "log": "Application", "record_id": 20046, "provider": "Windows Error Reporting", "event_id": 1001, "level": 4, "app": null}
+{"time": "2026-10-23T08:25:00+01:00", "log": "Application", "record_id": 20047, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-10-24T09:58:00+01:00", "log": "Application", "record_id": 20048, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-10-25T09:46:00+01:00", "log": "Application", "record_id": 20049, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-10-26T07:47:00+01:00", "log": "Application", "record_id": 20050, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-10-26T14:40:00+01:00", "log": "Application", "record_id": 20051, "provider": "Application Error", "event_id": 1000, "level": 2, "app": "photoeditor.exe"}
+{"time": "2026-10-26T14:40:30+01:00", "log": "Application", "record_id": 20052, "provider": "Windows Error Reporting", "event_id": 1001, "level": 4, "app": null}
+{"time": "2026-10-27T08:20:00+01:00", "log": "Application", "record_id": 20053, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-10-28T07:57:00+01:00", "log": "Application", "record_id": 20054, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-10-28T11:15:00+01:00", "log": "Application", "record_id": 20055, "provider": "Application Error", "event_id": 1000, "level": 2, "app": "photoeditor.exe"}
+{"time": "2026-10-28T11:15:30+01:00", "log": "Application", "record_id": 20056, "provider": "Windows Error Reporting", "event_id": 1001, "level": 4, "app": null}
+{"time": "2026-10-29T08:28:00+01:00", "log": "Application", "record_id": 20057, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-10-30T08:18:00+01:00", "log": "Application", "record_id": 20058, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-10-30T15:55:00+01:00", "log": "Application", "record_id": 20059, "provider": "Application Error", "event_id": 1000, "level": 2, "app": "photoeditor.exe"}
+{"time": "2026-10-30T15:55:30+01:00", "log": "Application", "record_id": 20060, "provider": "Windows Error Reporting", "event_id": 1001, "level": 4, "app": null}
+{"time": "2026-10-31T09:54:00+01:00", "log": "Application", "record_id": 20061, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-02T08:26:00+01:00", "log": "Application", "record_id": 20062, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-03T07:48:00+01:00", "log": "Application", "record_id": 20063, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-04T08:31:00+01:00", "log": "Application", "record_id": 20064, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-04T10:30:00+01:00", "log": "Application", "record_id": 20065, "provider": "Application Hang", "event_id": 1002, "level": 2, "app": "mailclient.exe"}
+{"time": "2026-11-05T07:48:00+01:00", "log": "Application", "record_id": 20066, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-06T08:10:00+01:00", "log": "Application", "record_id": 20067, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-07T09:49:00+01:00", "log": "Application", "record_id": 20068, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-08T10:25:00+01:00", "log": "Application", "record_id": 20069, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-09T07:57:00+01:00", "log": "Application", "record_id": 20070, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-10T08:28:00+01:00", "log": "Application", "record_id": 20071, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-11T07:55:00+01:00", "log": "Application", "record_id": 20072, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-12T07:50:00+01:00", "log": "Application", "record_id": 20073, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-13T08:17:00+01:00", "log": "Application", "record_id": 20074, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-14T09:36:00+01:00", "log": "Application", "record_id": 20075, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-15T09:50:00+01:00", "log": "Application", "record_id": 20076, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-16T08:21:00+01:00", "log": "Application", "record_id": 20077, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-17T08:30:00+01:00", "log": "Application", "record_id": 20078, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-18T07:54:00+01:00", "log": "Application", "record_id": 20079, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-19T08:14:00+01:00", "log": "Application", "record_id": 20080, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-20T07:53:00+01:00", "log": "Application", "record_id": 20081, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-21T09:52:00+01:00", "log": "Application", "record_id": 20082, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-22T10:25:00+01:00", "log": "Application", "record_id": 20083, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-23T07:49:00+01:00", "log": "Application", "record_id": 20084, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-24T08:23:00+01:00", "log": "Application", "record_id": 20085, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-25T08:00:00+01:00", "log": "Application", "record_id": 20086, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-26T08:15:00+01:00", "log": "Application", "record_id": 20087, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-27T07:46:00+01:00", "log": "Application", "record_id": 20088, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-28T10:16:00+01:00", "log": "Application", "record_id": 20089, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}
+{"time": "2026-11-29T10:04:00+01:00", "log": "Application", "record_id": 20090, "provider": "Microsoft-Windows-Security-SPP", "event_id": 16384, "level": 4, "app": null}

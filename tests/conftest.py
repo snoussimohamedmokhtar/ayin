@@ -7,8 +7,10 @@ from ayin.cli import main
 from ayin.config import DATA_DIR_ENV
 from ayin.connectors.csv_bank import import_csv
 from ayin.connectors.profiles.fake_bank_tn import PROFILE
+from ayin.connectors.winlog_json import import_winlog
 from ayin.db import get_connection, init_schema
 from ayin.generators.fake_bank_year import generate_year
+from ayin.generators.fake_winlog import generate as generate_winlog
 from ayin.merchants.linker import link_entities
 
 
@@ -45,6 +47,18 @@ def year_db(tmp_path_factory) -> sqlite3.Connection:
 @pytest.fixture(scope="session")
 def year_txns(year_db) -> list[Txn]:
     return load_transactions(year_db)
+
+
+@pytest.fixture(scope="session")
+def winlog_db(tmp_path_factory) -> sqlite3.Connection:
+    """The ~3 months of fake Windows logs, imported. Read-only: don't mutate."""
+    out = tmp_path_factory.mktemp("winlog")
+    conn = get_connection(str(out / "winlog.db"))
+    init_schema(conn)
+    for path in generate_winlog(out):
+        import_winlog(conn, path)
+    yield conn
+    conn.close()
 
 
 @pytest.fixture
