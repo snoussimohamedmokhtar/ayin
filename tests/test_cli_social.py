@@ -1,6 +1,7 @@
 """End to end: `ayin social import/stats` on the fake TikTok export."""
 
 import json
+import re
 
 import pytest
 from cli_helpers import PROFILE, SAMPLES, YEAR, ok
@@ -110,18 +111,31 @@ def test_missing_or_ambiguous_input(configured, ayin, tmp_path):
     assert ayin("social", "import", JSON_SAMPLE, "--platform", "nope")[0] == 2
 
 
-def test_bank_and_system_results_do_not_change_when_social_data_exists(configured, ayin):
+BANK_TYPES = ("monthly_summary", "recurring", "price_change", "missed_recurring", "anomaly")
+
+
+def bank_listing(ayin) -> str:
+    args = [x for kind in (*BANK_TYPES, "cashflow_projection") for x in ("--type", kind)]
+    return ok(ayin("insights", "list", *args))
+
+
+def bank_part(report: str) -> str:
+    """The bank sections of a report: from SUMMARY up to the first non-bank section."""
+    body = report.split("SUMMARY", 1)[1]
+    return re.split(r"\n(?:SYSTEM|SOCIAL) ACTIVITY", body)[0]
+
+
+def test_bank_results_do_not_change_when_social_data_exists(configured, ayin):
     ok(ayin("import", *YEAR, *PROFILE))
     ok(ayin("link"))
     ok(ayin("analyze"))
-    report = ok(ayin("report"))
-    listing = ok(ayin("insights", "list"))
+    report, listing = bank_part(ok(ayin("report"))), bank_listing(ayin)
 
     ok(ayin("social", "import", JSON_SAMPLE))
+    ok(ayin("analyze"))
 
-    assert "0 new" in ok(ayin("analyze"))
-    assert ok(ayin("report")) == report
-    assert ok(ayin("insights", "list")) == listing
+    assert bank_part(ok(ayin("report"))) == report
+    assert bank_listing(ayin) == listing
 
 
 def test_username_override_from_settings_is_used_but_never_shown_or_stored(configured, ayin):

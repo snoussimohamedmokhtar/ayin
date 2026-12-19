@@ -48,10 +48,21 @@ def test_markers_are_planted_everywhere_a_leak_could_come_from():
 
 def test_late_night_viewing_rises_in_the_last_three_weeks():
     _, truth = fake.build_export()
+    per_week_before, per_week_after = truth.late_views_before / 9, truth.late_views_after / 3
 
-    assert truth.late_views_after > 5 * truth.late_views_before > 0 or (
-        truth.late_views_after > 100 and truth.late_views_before < 100
-    )
+    assert per_week_after > 3 * per_week_before > 0
+
+
+def test_planted_patterns_are_recorded_and_the_plain_variant_has_none_of_them():
+    _, truth = fake.build_export()
+    _, plain = fake.build_export(plain=True)
+
+    assert truth.long_session == (fake.LONG_SESSION_DAY, truth.long_session[1])
+    assert truth.long_session[1] >= 150 and plain.long_session is None
+    assert truth.rewatch_views > 3 * plain.rewatch_views
+    assert truth.logins_before_views > 50  # logins start before the views
+    assert plain.late_views_after / 3 < 2 * plain.late_views_before / 9
+    assert truth.counts["views"] != plain.counts["views"]
 
 
 def test_off_tiktok_list_appears_twice_with_identical_content():

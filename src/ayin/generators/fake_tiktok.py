@@ -5,10 +5,15 @@ Everything personal-looking is a planted marker (see MARKER_PREFIXES) so tests c
 none of it reaches the database: links, user names, message / comment / search text, IPs,
 devices, carriers, networks, and the whole of the sections the connector must never read.
 
-Planted patterns, 2026-09-07 (Mon) .. 2026-11-29 (Sun), 12 ISO weeks, local time +01:00:
+Planted patterns, 2026-09-07 (Mon) .. 2026-11-30 (Mon), 12 complete ISO weeks, local +01:00
+(`plain=True` plants none of the patterns marked *):
 - evening sessions every day: a login, then 5-15 views; views and logins follow the same
   hours, so their hour histograms line up (offset 0);
-- late-night sessions (23:00-05:00 local) are rare until 2026-11-09 and common after;
+- * late-night sessions (23:00-05:00 local) are rare until 2026-11-09 and common after;
+- * one low-volume week (2026-10-12), one 3-hour session (2026-10-20), a re-watch burst in the
+  last 4 weeks (28-day look-back), and the daily quiet gap drifting 25 min later every week
+  from 2026-10-12; a morning session every day anchors the gap's end;
+- logins start 6 weeks before the first view; followers and following span 2 years;
 - direct messages: fixed counts of sent and received (see Truth);
 - three exact duplicate view records (same time, same link), to exercise the occurrence counter;
 - the off-TikTok list appears twice with identical content, under two different parents;
@@ -28,8 +33,14 @@ from pathlib import Path
 SEED = 7
 LOCAL = timezone(timedelta(hours=1))
 START = date(2026, 9, 7)
-END = date(2026, 11, 29)
+END = date(2026, 11, 30)  # a Monday: the last day is partial, as an export day is
 LATE_RECENT_FROM = date(2026, 11, 9)
+QUIET_WEEK = date(2026, 10, 12)  # Monday of the one low-volume week
+LONG_SESSION_DAY = date(2026, 10, 20)
+REWATCH_FROM = date(2026, 11, 2)  # the last 4 complete weeks re-watch much more
+DRIFT_FROM = date(2026, 10, 12)  # from here the day's quiet gap moves later every week
+DRIFT_MINUTES_PER_WEEK = 25
+PRE_LOGIN_DAYS = 42  # logins start this many days before the first view
 SELF_NAME = "ZZUSERself"
 ENTRY_NAME = "user_data_tiktok.json"
 LAYER = "Data Export"  # the real export has one extra top-level layer above its sections
@@ -88,6 +99,9 @@ class Truth:
     post_likes: list[int] = field(default_factory=list)  # the true numbers behind the text
     late_views_before: int = 0
     late_views_after: int = 0
+    logins_before_views: int = 0
+    rewatch_views: int = 0
+    long_session: tuple[date, int] | None = None  # (day, estimated minutes)
 
 
 def _utc(local: datetime, string_offset_hours: int = 0) -> str:
@@ -105,13 +119,36 @@ def _days() -> list[date]:
     return [START + timedelta(days=i) for i in range((END - START).days + 1)]
 
 
-def _session_starts(rng: random.Random, day: date) -> list[datetime]:
-    starts = [_at(day, rng.choice((7.5, 8.2, 12.5, 13.1))) for _ in range(rng.randint(0, 1))]
-    starts += [_at(day, rng.uniform(17.0, 22.4)) for _ in range(rng.randint(2, 3))]
-    chance = 0.85 if day >= LATE_RECENT_FROM else 0.06
-    if rng.random() < chance:
-        starts.append(_at(day, rng.uniform(23.2, 26.5)))  # past midnight belongs to this day
-    return sorted(starts)
+Session = tuple[datetime, int, tuple[int, int]]  # start, number of views, seconds between
+
+
+def _drift_hours(day: date, plain: bool) -> float:
+    if plain or day < DRIFT_FROM:
+        return 0.0
+    return DRIFT_MINUTES_PER_WEEK * ((day - DRIFT_FROM).days // 7 + 1) / 60
+
+
+def _sessions(rng: random.Random, day: date, plain: bool) -> list[Session]:
+    shift = _drift_hours(day, plain)
+    normal = (30, 120)
+    if not plain and QUIET_WEEK <= day < QUIET_WEEK + timedelta(days=7):
+        if rng.random() < 0.8:
+            return [(_at(day, 20.0 + shift + rng.uniform(0, 1)), rng.randint(3, 6), normal)]
+        return []
+    out = [(_at(day, 7.5 + rng.uniform(0, 0.6) + shift), rng.randint(4, 8), normal)]
+    if rng.random() < 0.5:
+        out.append((_at(day, rng.choice((12.5, 13.1)) + shift), rng.randint(5, 12), normal))
+    if not plain and day == LONG_SESSION_DAY:
+        out.append((_at(day, 19.0), 95, (60, 180)))  # about 3 hours without a 30-minute pause
+        return sorted(out)
+    out += [
+        (_at(day, rng.uniform(17.0, 22.4) + shift), rng.randint(5, 15), normal)
+        for _ in range(rng.randint(2, 3))
+    ]
+    chance = 0.85 if day >= LATE_RECENT_FROM and not plain else 0.06
+    if rng.random() < chance:  # past midnight belongs to this day
+        out.append((_at(day, rng.uniform(23.2, 26.5) + shift), rng.randint(5, 15), normal))
+    return sorted(out)
 
 
 def sections(doc: dict) -> dict:
@@ -125,43 +162,71 @@ def build_export(
     login_shift_hours: int = 0,
     extra_chat_key: str | None = None,
     extra_layer: bool = True,
+    plain: bool = False,
 ) -> tuple[dict, Truth]:
     """The fake export as a dict, and the planted truth.
 
     `string_offset_hours`: the zone the no-zone time strings are written in (0 = UTC, as TikTok
     does; 1 would be local time). `login_shift_hours` moves every login, to test the histogram
     comparison. `extra_chat_key` adds a second conversation under that (marker) key.
-    `extra_layer` puts
-    every section under one extra top-level key, like the real export (False: no such layer).
+    `extra_layer` puts every section under one extra top-level key, like the real export
+    (False: no such layer). `plain` plants none of the activity patterns (see the module doc).
     """
     rng = random.Random(SEED)
     truth = Truth()
     string = lambda moment: _utc(moment, string_offset_hours)  # noqa: E731
     views, logins = [], []
     n_link = 0
+    links_by_day: dict[date, list[str]] = {}
+
+    def login_record(when: datetime) -> dict:
+        return {
+            "Date": string(when + timedelta(hours=login_shift_hours)),
+            "IP": f"192.0.2.{rng.randint(1, 250)}",
+            "DeviceModel": f"ZZDEVICEmodel{rng.randint(1, 3)}",
+            "DeviceSystem": f"ZZDEVICEos{rng.randint(1, 3)}",
+            "NetworkType": "ZZNETwifi",
+            "Carrier": "ZZCARRIERone",
+        }
+
+    for offset in range(PRE_LOGIN_DAYS, 0, -1):  # logins from before the first view
+        day = START - timedelta(days=offset)
+        for _ in range(rng.randint(2, 3)):
+            logins.append(login_record(_at(day, rng.uniform(17.0, 22.4))))
+    truth.logins_before_views = len(logins)
+
     for day in _days():
-        for start in _session_starts(rng, day):
-            shifted = start + timedelta(hours=login_shift_hours)
-            logins.append(
-                {
-                    "Date": string(shifted),
-                    "IP": f"192.0.2.{rng.randint(1, 250)}",
-                    "DeviceModel": f"ZZDEVICEmodel{rng.randint(1, 3)}",
-                    "DeviceSystem": f"ZZDEVICEos{rng.randint(1, 3)}",
-                    "NetworkType": "ZZNETwifi",
-                    "Carrier": "ZZCARRIERone",
-                }
-            )
+        candidates = [
+            link
+            for back in range(1, 29)
+            for link in links_by_day.get(day - timedelta(days=back), ())
+        ]
+        p_rewatch = 0.35 if (not plain and day >= REWATCH_FROM) else 0.03
+        todays: list[str] = []
+        for start, n_views, (low, high) in _sessions(rng, day, plain):
+            logins.append(login_record(start))
             moment = start
-            for _ in range(rng.randint(5, 15)):
-                moment += timedelta(seconds=rng.randint(30, 120))
-                n_link += 1
-                views.append({"Date": string(moment), "Link": f"https://v.invalid/ZZLINK{n_link}"})
+            first = None
+            for _ in range(n_views):
+                moment += timedelta(seconds=rng.randint(low, high))
+                first = first or moment
+                if candidates and rng.random() < p_rewatch:
+                    link = rng.choice(candidates)
+                    truth.rewatch_views += 1
+                else:
+                    n_link += 1
+                    link = f"https://v.invalid/ZZLINK{n_link}"
+                    todays.append(link)
+                views.append({"Date": string(moment), "Link": link})
                 if moment.hour >= 23 or moment.hour < 5:
                     if day >= LATE_RECENT_FROM:
                         truth.late_views_after += 1
                     else:
                         truth.late_views_before += 1
+            if (low, high) == (60, 180):
+                minutes = int((moment - first).total_seconds() // 60) + 1
+                truth.long_session = (day, minutes)
+        links_by_day[day] = todays
     views[3]["Link"] = ""
     views[4]["Link"] = None
     del views[7]["Link"]
@@ -209,13 +274,16 @@ def build_export(
         # the real export writes Likes as text: plain, padded, with thousands separators, or int
         text = (str(n_likes), f" {n_likes} ", f"{n_likes:,}", n_likes)[i % 4]
         posts.append({**post, "Likes": text})
-    followers = [
-        {"Date": f["Date"], "UserName": f"ZZUSERfan{i}"} for i, f in enumerate(sparse(30, "f"))
-    ]
-    following = [
-        {"Date": f["Date"], "UserName": f"ZZUSERfollowing{i}"}
-        for i, f in enumerate(sparse(20, "g"))
-    ]
+
+    def long_history(count: int, prefix: str) -> list[dict]:
+        out = []
+        for i in range(count):
+            day = START + timedelta(days=rng.randint(-730, (END - START).days - 8))
+            out.append({"Date": string(_at(day, rng.uniform(8, 23))), "UserName": f"{prefix}{i}"})
+        return out
+
+    followers = long_history(300, "ZZUSERfan")  # two years of history
+    following = long_history(150, "ZZUSERfollowing")
     # 45 event names with skewed but realistic repetition: 1,400 records, so every name repeats
     weights = [1.0 / (i + 3) for i in range(len(EVENTS))]
     off = [
@@ -236,7 +304,7 @@ def build_export(
         keys.append(extra_chat_key)
     for key in keys:
         messages = []
-        for i in range(rng.randint(12, 25)):
+        for i in range(rng.randint(60, 100)):
             sent = rng.random() < 0.55
             unknown = keys.index(key) < 2 and i == 0  # two messages with an empty sender
             truth.dm_unknown += unknown

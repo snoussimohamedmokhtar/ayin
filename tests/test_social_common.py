@@ -26,8 +26,10 @@ def test_stream_windows_are_per_stream(social_db):
     views = stream_window(events, "views", date(2030, 1, 1))
     followers = stream_window(events, "followers", date(2030, 1, 1))
 
-    assert views.first_day == date(2026, 9, 7) and views.last_day <= date(2026, 11, 30)
+    assert views.first_day == date(2026, 9, 7) and views.last_day <= date(2026, 12, 2)
     assert followers.last_day != views.last_day  # each stream has its own span
+    assert len(views.weeks) == 12  # the final, partial days belong to no complete week
+    assert followers.first_day < views.first_day  # the follower history is far longer
     assert stream_window(events, "nothing", date(2030, 1, 1)) is None
     assert stream_window(events, "views", date(2020, 1, 1)) is None
 
@@ -102,7 +104,7 @@ def test_coverage_lists_each_social_stream_with_its_own_dates(social_db):
     sources = {s.name: s for s in coverage([], [], events, as_of=date(2030, 1, 1))}
 
     assert sources["social:views"].data_start == date(2026, 9, 7)
-    assert sources["social:followers"].data_end != sources["social:views"].data_end
+    assert sources["social:followers"].data_start < sources["social:views"].data_start
     assert all(s.as_of == s.data_end for s in sources.values())
 
 
