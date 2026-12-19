@@ -169,3 +169,9 @@ CREATE TABLE IF NOT EXISTS insight_evidence (
     dedup_key       TEXT    NOT NULL,
     PRIMARY KEY (insight_id, source, dedup_key)
 );
+
+-- Small key/value facts about this database (e.g. a check value for the social hash key).
+CREATE TABLE IF NOT EXISTS app_meta (
+    name  TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
