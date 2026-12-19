@@ -26,6 +26,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from ayin.jsonfile import DEFAULT_MAX_ENTRIES, DEFAULT_MAX_MB, JsonFileError, load_single_json
+from ayin.social import calibrate
 from ayin.social.mapping import SocialMapping, Stream, parse_offset
 from ayin.social.secret import Hasher, SecretError, open_hasher
 from ayin.social.select import SelectorError, select
@@ -78,6 +79,7 @@ class _Raw:
     direction: str | None = None
     value: int | None = None
     enums: dict[str, str] = field(default_factory=dict)
+    epoch: float | None = None  # only read for calibration; never stored
 
 
 class _Problem(Exception):
@@ -152,6 +154,11 @@ def _extract(
                 if isinstance(value, bool) or not isinstance(value, int):
                     raise _Problem(f"field '{stream.value_field}': must be a whole number")
                 raw.value = value
+            if stream.calibrate_field:
+                epoch = record.get(stream.calibrate_field)
+                if isinstance(epoch, int | float) and not isinstance(epoch, bool):
+                    # milliseconds look like >1e11 seconds
+                    raw.epoch = epoch / 1000 if epoch > 1e11 else float(epoch)
             for name, _limit in stream.enums:
                 value = record.get(name)
                 if value is None:
@@ -365,6 +372,7 @@ def import_social(
     except SecretError as exc:
         raise SocialImportError(str(exc)) from None
     _add_warnings(result, extracted)
+    _calibrate(result, mapping, extracted)
     return result
 
 
@@ -381,3 +389,38 @@ def _add_warnings(
                     f"stream '{stream.name}': no {side} messages found; "
                     "check that the profile user name matches the From field"
                 )
+
+
+HISTOGRAM_REFERENCE = "views"
+HISTOGRAM_OTHER = "logins"
+
+
+def _calibrate(
+    result: ImportResult,
+    mapping: SocialMapping,
+    extracted: list[tuple[Stream, list[_Raw], StreamResult]],
+) -> None:
+    """Report (never correct) whether the mapped time zone fits the data."""
+    assume_minutes = int(mapping.assume_tz.utcoffset(None).total_seconds() // 60)
+    hours: dict[str, list[int]] = {}
+    for stream, raws, _ in extracted:
+        if stream.calibrate_field:
+            diffs = [(r.moment_utc.timestamp() - r.epoch) / 60 for r in raws if r.epoch is not None]
+            check = calibrate.epoch_check(diffs)
+            if check:
+                line, warning = calibrate.epoch_lines(stream.name, check, assume_minutes)
+                result.notes.append(line)
+                if warning:
+                    result.warnings.append(warning)
+        if stream.name in (HISTOGRAM_REFERENCE, HISTOGRAM_OTHER):
+            hours[stream.name] = [r.moment_utc.hour for r in raws]
+    if len(hours) == 2:
+        line, warning = calibrate.histogram_lines(
+            HISTOGRAM_REFERENCE,
+            calibrate.hour_histogram(hours[HISTOGRAM_REFERENCE]),
+            HISTOGRAM_OTHER,
+            calibrate.hour_histogram(hours[HISTOGRAM_OTHER]),
+        )
+        result.notes.append(line)
+        if warning:
+            result.warnings.append(warning)
