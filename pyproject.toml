@@ -22,6 +22,7 @@ where = ["src"]
 ayin = ["schema.sql"]
 "ayin.merchants" = ["default_rules.toml"]
 "ayin.connectors" = ["winlog_events.toml"]
+"ayin.social" = ["mappings/*.toml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

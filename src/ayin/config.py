@@ -9,6 +9,9 @@ DATA_DIR_ENV = "AYIN_DATA_DIR"
 USER_MERCHANT_RULES_FILE = "merchant_rules.toml"
 USER_PROFILES_DIR = "profiles"
 USER_WINLOG_MAPPING_FILE = "winlog_events.toml"
+USER_SETTINGS_FILE = "settings.toml"
+USER_SOCIAL_DIR = "social"
+SOCIAL_SECRET_FILE = "social_secret.key"
 DATABASE_FILE = "ayin.db"
 
 
@@ -42,6 +45,30 @@ def user_profiles_dir() -> Path | None:
         return None
     path = base / USER_PROFILES_DIR
     return path if path.is_dir() else None
+
+
+def user_settings_path() -> Path | None:
+    """AYIN_DATA_DIR/settings.toml, or None if it doesn't exist."""
+    base = data_dir()
+    if base is None:
+        return None
+    path = base / USER_SETTINGS_FILE
+    return path if path.is_file() else None
+
+
+def user_social_mapping_path(platform: str) -> Path | None:
+    """AYIN_DATA_DIR/social/<platform>.toml, or None. Replaces the repo mapping entirely."""
+    base = data_dir()
+    if base is None:
+        return None
+    path = base / USER_SOCIAL_DIR / f"{platform}.toml"
+    return path if path.is_file() else None
+
+
+def social_secret_path() -> Path | None:
+    """Where the keyed-hash secret lives: AYIN_DATA_DIR/social_secret.key."""
+    base = data_dir()
+    return None if base is None else base / SOCIAL_SECRET_FILE
 
 
 def database_path() -> Path | None:

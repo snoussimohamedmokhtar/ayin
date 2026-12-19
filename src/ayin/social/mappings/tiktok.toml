@@ -1,0 +1,135 @@
+# TikTok data export (single JSON file, usually inside a zip).
+# Field names only: no values, no personal data. A file with the same name in
+# AYIN_DATA_DIR/social/ replaces this one completely.
+#
+# Streams are selected by the key their list sits under (see ayin/social/select.py).
+# Only the fields named here are ever read; everything else in a record is ignored.
+
+platform = "tiktok"
+# Time strings without a zone ("YYYY-MM-DD HH:MM:SS") are read in this zone.
+# Strings ending in " UTC" are UTC regardless.
+assume_zone = "UTC"
+# Sections that are never searched, whatever they contain.
+exclude = ["Autofill", "Profile Info", "Status List", "Settings"]
+
+# Read only to tell sent from received direct messages: compared in memory, then discarded.
+[profile]
+username_path = ["Profile Info", "ProfileMap", "userName"]
+
+[[stream]]
+name = "views"
+select = { key = "VideoList", not_under = ["Posts"] }
+type = "view"
+time = "Date"
+hash = { content = "Link" }
+
+[[stream]]
+name = "posts"
+select = { key = "VideoList", under = ["Posts"] }
+type = "post"
+time = "Date"
+hash = { content = "Link" }
+value = { field = "Likes", unit = "count" }
+
+[[stream]]
+name = "logins"
+select = { key = "LoginHistoryList" }
+type = "login"
+time = "Date"
+
+[[stream]]
+name = "likes"
+select = { key = "ItemFavoriteList" }
+type = "like"
+time = "date"
+hash = { content = "link" }
+
+[[stream]]
+name = "favorite_videos"
+select = { key = "FavoriteVideoList" }
+type = "favorite_video"
+time = "Date"
+hash = { content = "Link" }
+
+[[stream]]
+name = "favorite_sounds"
+select = { key = "FavoriteSoundList" }
+type = "favorite_sound"
+time = "Date"
+hash = { content = "Link" }
+
+[[stream]]
+name = "reposts"
+select = { key = "RepostList" }
+type = "repost"
+time = "Date"
+hash = { content = "Link" }
+
+[[stream]]
+name = "shares"
+select = { key = "ShareHistoryList" }
+type = "share"
+time = "Date"
+hash = { content = "Link" }
+enum = { SharedContent = 20, Method = 30 }
+
+[[stream]]
+name = "searches"
+select = { key = "SearchList" }
+type = "search"
+time = "Date"
+
+[[stream]]
+name = "comments"
+select = { key = "CommentsList" }
+type = "comment"
+time = "date"
+
+[[stream]]
+name = "followers"
+select = { key = "FansList", under = ["Follower"] }
+type = "follower"
+time = "Date"
+hash = { user = "UserName" }
+
+[[stream]]
+name = "following"
+select = { key = "Following", under = ["Following"] }
+type = "following"
+time = "Date"
+hash = { user = "UserName" }
+
+[[stream]]
+name = "off_tiktok"
+select = { key = "OffTikTokActivityDataList", under = ["Off TikTok Activity"] }
+type = "off_tiktok"
+time = "TimeStamp"
+hash = { source = "Source" }
+enum = { Event = 30 }
+
+# One array per conversation. Stores time, direction and a keyed hash of the conversation.
+# Content and From are never stored; From is compared with the profile user name in memory.
+[[stream]]
+name = "dm"
+select = { key = "ChatHistory", under = ["Direct Messages"], shape = "map_of_lists" }
+type = { sent = "dm_sent", received = "dm_received" }
+time = "Date"
+direction = "From"
+group_hash = "conversation"
+
+[[stream]]
+name = "live_watch"
+select = { key = "WatchLiveMap", shape = "map" }
+type = "live_watch"
+time = "WatchTime"
+group_hash = "live"
+
+[[stream]]
+name = "live_comments"
+select = { key = "WatchLiveMap", shape = "map" }
+each = "Comments"
+type = "live_comment"
+time = "CommentTime"
+group_hash = "live"
+# Read only to compare with the time string (reported at import, never stored).
+calibrate = { epoch = "RawTime" }
