@@ -5,7 +5,7 @@
 
 | | |
 |---|---|
-| **Author** | Mohamed Rayen Trabelsi |
+| **Author** | Mohamed Mokhtar Snoussi |
 | **Version** | 0.1 (core pipeline) |
 | **Language** | Python 3.11+ |
 | **Storage** | SQLite |
