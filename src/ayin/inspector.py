@@ -19,25 +19,24 @@ A key that looks like an ordinary field name can still be a person's name
 
 from __future__ import annotations
 
-import codecs
-import json
 import re
 import statistics
-import zipfile
-import zlib
 from collections import Counter
-from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from ayin import jsonpath
+from ayin.jsonfile import (
+    DEFAULT_MAX_ENTRIES,
+    DEFAULT_MAX_MB,
+    JsonFileError,
+    parse_document,
+    read_documents,
+)
 
-DEFAULT_MAX_MB = 200.0
-DEFAULT_MAX_ENTRIES = 50
 MAX_DEPTH = 40
 MAX_PLAIN_KEYS = 50
 MAX_SKIPPED_LINES_SHOWN = 20
-JSON_SUFFIXES = (".json", ".jsonl", ".ndjson")
 
 _SAFE_KEY = re.compile(r"[A-Za-z][A-Za-z0-9 _-]{0,39}\Z")
 _SAFE_NAME = re.compile(r"[A-Za-z0-9 _.\-/]{1,80}\Z")
@@ -45,8 +44,7 @@ _SHARED_PREFIX = 10  # keys sharing this many leading characters look generated
 _KEY_CACHE_LIMIT = 10_000
 
 
-class InspectError(Exception):
-    """A problem that can be shown to the user (never contains file content)."""
+InspectError = JsonFileError
 
 
 # --- what the output may say -----------------------------------------------------------------
@@ -441,99 +439,11 @@ def leaked_tokens(text: str, printed_keys: set[str]) -> int:
 # --- reading files ----------------------------------------------------------------------------
 
 
-def _decode(data: bytes) -> str:
-    try:
-        if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
-            return data.decode("utf-16")
-        return data.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        raise InspectError("not valid UTF-8 or UTF-16 text") from None
-
-
-def parse_document(data: bytes) -> tuple[object, str, list[int]]:
-    """(parsed value, "JSON" or "JSON Lines", numbers of lines that failed to parse)."""
-    text = _decode(data)
-    try:
-        return json.loads(text), "JSON", []
-    except (ValueError, RecursionError) as exc:
-        whole = exc
-    records: list[object] = []
-    bad: list[int] = []
-    for number, line in enumerate(text.splitlines(), start=1):
-        if not line.strip():
-            continue
-        try:
-            value = json.loads(line)
-        except (ValueError, RecursionError):
-            value = None
-        if isinstance(value, dict | list):
-            records.append(value)
-        else:
-            bad.append(number)
-    if records and len(bad) <= len(records):
-        return records, "JSON Lines", bad
-    where = ""
-    if isinstance(whole, json.JSONDecodeError):
-        where = f" (as JSON: line {_n(whole.lineno)}, column {_n(whole.colno)})"
-    raise InspectError("not valid JSON or JSON Lines" + where)
-
-
 def _safe_label(name: str, number: int, used: set[str]) -> str:
     if _SAFE_NAME.match(name) and sum(ch.isdigit() for ch in name) < 3:
         used.add(name)
         return name
     return f"<file {number}>"
-
-
-def _zip_documents(
-    path: Path, limit: int, max_entries: int
-) -> Iterator[tuple[str, bytes, dict[str, int]]]:
-    """(entry name, bytes, archive facts) for each JSON entry, read in memory only."""
-    try:
-        archive = zipfile.ZipFile(path)
-    except (zipfile.BadZipFile, OSError):
-        raise InspectError("not a readable ZIP archive") from None
-    with archive:
-        infos = archive.infolist()
-        if len(infos) > max_entries:
-            raise InspectError(
-                f"archive has {_n(len(infos))} entries, over the limit of {_n(max_entries)} "
-                "(raise it with --max-entries)"
-            )
-        declared = sum(i.file_size for i in infos)
-        if declared > limit:
-            raise InspectError(
-                f"archive expands to {declared / 1e6:,.1f} MB, over the limit of "
-                f"{limit / 1e6:,.1f} MB (raise it with --max-size-mb)"
-            )
-        wanted = sorted(
-            (i for i in infos if not i.is_dir() and i.filename.lower().endswith(JSON_SUFFIXES)),
-            key=lambda i: i.filename,
-        )
-        facts = {
-            "entries": len(infos),
-            "inspected": 0,
-            "skipped": len([i for i in infos if not i.is_dir()]) - len(wanted),
-            "encrypted": 0,
-        }
-        remaining = limit
-        for info in wanted:
-            if info.flag_bits & 0x1:
-                facts["encrypted"] += 1
-                continue
-            try:
-                with archive.open(info) as handle:
-                    data = handle.read(remaining + 1)
-            except (zipfile.BadZipFile, RuntimeError, NotImplementedError, zlib.error, OSError):
-                raise InspectError("cannot read an entry of the archive") from None
-            if len(data) > remaining:
-                raise InspectError(
-                    f"archive expands beyond the limit of {limit / 1e6:,.1f} MB "
-                    "(raise it with --max-size-mb)"
-                )
-            remaining -= len(data)
-            facts["inspected"] += 1
-            yield info.filename, data, facts
 
 
 def inspect_file(
@@ -543,46 +453,29 @@ def inspect_file(
     max_entries: int = DEFAULT_MAX_ENTRIES,
 ) -> str:
     """The structure report for a JSON, JSONL or ZIP file. Raises InspectError."""
-    limit = int(max_mb * 1_000_000)
-    try:
-        if not path.is_file():
-            raise InspectError("not a file")
-        size = path.stat().st_size
-    except OSError as exc:
-        raise InspectError(f"cannot read the file: {exc.strerror or 'error'}") from None
-    if size > limit:
-        raise InspectError(
-            f"the file is {size / 1e6:,.1f} MB, over the limit of {limit / 1e6:,.1f} MB "
-            "(raise it with --max-size-mb)"
-        )
+    is_zip, documents = read_documents(path, max_mb, max_entries)
     printed: set[str] = set()
     sections: list[str] = []
-    if zipfile.is_zipfile(path):
-        header_facts: dict[str, int] = {}
-        for number, (name, data, facts) in enumerate(_zip_documents(path, limit, max_entries), 1):
-            header_facts = facts
-            label = _safe_label(name, number, printed)
-            body, keys = render(*parse_document(data), hide_keys=hide_keys)
-            printed |= keys
-            sections.append(f"FILE  {label}\n{body}")
-        if not header_facts:
-            raise InspectError("the archive holds no JSON files")
-        summary = (
-            f"ARCHIVE  {_n(header_facts['entries'])} entries, "
-            f"{_n(header_facts['inspected'])} inspected, "
-            f"{_n(header_facts['skipped'])} skipped (not JSON)"
-        )
-        if header_facts["encrypted"]:
-            summary += f", {_n(header_facts['encrypted'])} encrypted"
-        sections.insert(0, summary)
-    else:
-        try:
-            data = path.read_bytes()
-        except OSError as exc:
-            raise InspectError(f"cannot read the file: {exc.strerror or 'error'}") from None
+    facts: dict[str, int] = {}
+    for number, (name, data, shared) in enumerate(documents, start=1):
+        facts = shared
         body, keys = render(*parse_document(data), hide_keys=hide_keys)
         printed |= keys
-        sections.append(body)
+        if is_zip:
+            sections.append(f"FILE  {_safe_label(name, number, printed)}\n{body}")
+        else:
+            sections.append(body)
+    if is_zip:
+        if not sections:
+            raise InspectError("the archive holds no JSON files")
+        summary = (
+            f"ARCHIVE  {_n(facts['entries'])} entries, "
+            f"{_n(facts['inspected'])} inspected, "
+            f"{_n(facts['skipped'])} skipped (not JSON)"
+        )
+        if facts["encrypted"]:
+            summary += f", {_n(facts['encrypted'])} encrypted"
+        sections.insert(0, summary)
     output = "\n\n".join(sections)
     leaks = leaked_tokens(output, printed)
     if leaks:
