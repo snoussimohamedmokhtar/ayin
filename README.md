@@ -6,10 +6,10 @@
 | | |
 |---|---|
 | **Author** | Mohamed Mokhtar Snoussi |
-| **Version** | 0.1 (core pipeline) |
+| **Version** | 0.2 (core pipeline + Windows system logs) |
 | **Language** | Python 3.11+ |
 | **Storage** | SQLite |
-| **Last updated** | November 2026 |
+| **Last updated** | December 2026 |
 
 ---
 
@@ -48,7 +48,8 @@ idea and implements it locally with a small, auditable code base.
 | Insight storage with accept/dismiss workflow | Implemented |
 | CLI and deterministic text report | Implemented |
 | Local LLM explanation layer | Designed, not started |
-| Additional connectors (system logs, Git, e-mail, chats) | Planned |
+| Windows system-log connector and analyzers (sessions, late nights, shutdowns, crashes, rhythm) | Implemented |
+| Additional connectors (Git, e-mail, chats) | Planned |
 | CI pipeline and containerization | Planned |
 
 Current quality gate: **213 automated tests passing, linter clean.**
@@ -82,8 +83,8 @@ Current quality gate: **213 automated tests passing, linter clean.**
  SOURCES            INGEST             MODEL                 ANALYZE             REVIEW
  -------            ------             -----                 -------             ------
  bank CSV   --->   per-bank     --->  events          --->   pure functions --->  insights
- (more later)      profile +          (timeline)             over Txn list        (new / accepted /
-                   parser                  |                 - monthly summary     dismissed)
+ Windows log       profile /          (timeline)             over Txn list        (new / accepted /
+  (JSON Lines)     winlog parser           |                 - monthly summary     dismissed)
                                            v                 - recurring items         |
                                        entities +            - anomalies               v
                                        links                 - cash-flow          text report
@@ -100,14 +101,17 @@ tested in isolation.
 src/ayin/
   config.py              single accessor for AYIN_DATA_DIR (privacy audit point)
   db.py, schema.sql      connection and schema
-  connectors/            CSV bank connector, bank profiles (repo + user TOML)
+  connectors/            CSV bank connector, bank profiles (repo + user TOML),
+                         Windows log connector, event-id mapping (TOML)
   merchants/             normalizer, rules engine, entity linker
-  analysis/              findings, money helpers, statistics, analyzers, pipeline
+  analysis/              findings, money helpers, statistics, bank analyzers, pipeline
+  analysis/system/       Windows log analyzers (sessions, late nights, shutdowns, ...)
   insights/              persistence and review workflow
   report.py              deterministic text report
   cli.py, __main__.py    command-line interface
   generators/            synthetic data generators
-samples/                 synthetic data only (never real data)
+scripts/                 export_winlog.ps1 (run by the user; never by Ayin)
+samples/                 synthetic data only (never real data): bank, bank_year, winlog
 tests/                   unit and end-to-end tests
 ```
 
@@ -122,6 +126,7 @@ tests/                   unit and end-to-end tests
 | `entities` | Things in the user's world: merchants, counterparties, accounts. |
 | `event_entities` | Links events to entities, with method (`rule`, `manual`, `llm`) and reason. |
 | `analysis_runs` | One row per analysis run. |
+| `analysis_run_sources` | Per run and source: data range, event count, and the as-of date actually used. |
 | `insights` | Saved findings, keyed by fingerprint, with status and user note. |
 | `insight_evidence` | Which transactions support each insight. |
 
@@ -131,6 +136,8 @@ Notable columns in `events`:
   and `ts_precision` (`day` or `second`), because bank exports carry dates only.
 - `amount_minor` (integer) with `currency`, enforced by a `CHECK` constraint.
 - `value` / `unit` for non-monetary numbers (durations, counts).
+- Windows log events use `source='winlog'`, `ts_precision='second'` and a type from
+  the event-id mapping (`boot`, `shutdown`, `app_crash`, ..., or `other`).
 - `dedup_key`, `source_file`, `source_line`, `import_batch_id` for provenance.
 
 ---
@@ -211,26 +218,86 @@ nothing (single transaction).
 
 Review decisions can be exported to and imported from a JSON file.
 
+Findings from all sources go through the same lifecycle, including the system-log
+findings described in 6.6.
+
 ### 6.5 Reporting and CLI
 
 The report is plain text produced by code alone. It contains the monthly
 summary, recurring items, price changes, missed payments, anomalies and the
-projection with its assumptions. Each line ends with a short insight ID that can
-be passed to `accept` or `dismiss`.
+projection with its assumptions. When Windows log events exist, a **SYSTEM
+ACTIVITY** section follows (see 6.6), and a `Sources:` line lists each source's
+data range and the as-of date it was analyzed with. Each line ends with a short
+insight ID that can be passed to `accept` or `dismiss`.
 
 | Command | Purpose |
 |---|---|
 | `import FILE... --profile NAME` | Import statements. |
-| `link` | Match transactions to entities; show conflicts. |
+| `link` | Match transactions to entities; show conflicts. Also re-applies the Windows event mapping and links crashing applications. |
 | `unmatched` | List unrecognized descriptions. |
-| `analyze [--as-of DATE]` | Run analyzers and save insights. |
+| `winlog import FILE...` | Import Windows log exports (JSON Lines). |
+| `winlog stats [--limit N]` | Events per log with earliest and latest time, counts per type, most common unmapped events. |
+| `analyze [--as-of DATE]` | Run all analyzers (bank and system) and save insights. |
 | `report [--month YYYY-MM]` | Print the monthly report. |
 | `insights list / accept / dismiss` | Review insights (git-style ID prefixes). |
 | `insights export / import FILE` | Back up review decisions. |
 
-`--as-of` defaults to the date of the last transaction, not today's date, so a
-statement that ends before the export date does not generate false
-"missed payment" alerts.
+`--as-of` defaults to the latest day of data in any source, not today's date, so
+an export that ends before the day it was made does not generate false "missed
+payment" or "no use" alerts. Each source is analyzed up to the earlier of
+`--as-of` and its own last day, so adding one source never changes another
+source's results.
+
+### 6.6 System Logs (Windows Event Log)
+
+A second data source next to the bank CSV. It shows when the computer was on, how
+that changes over weeks, and which programs keep crashing. "On" means the
+computer was running, not that someone was using it.
+
+**Export.** `scripts/export_winlog.ps1` is run by the user:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\export_winlog.ps1 -Start 2026-09-01 -End 2026-12-01
+```
+
+It reads the System and Application logs with `Get-WinEvent -FilterHashtable`
+(filtered inside the event log service, so large logs stay fast) and writes one
+JSON object per line, with only these fields: `time`, `log`, `record_id`,
+`provider`, `event_id`, `level`, `app`. `app` is the executable file name for
+crash and hang events only. The output goes to `AYIN_DATA_DIR\winlog` by default.
+The opt-in `-IncludeMessage` switch adds a first-line message cut to 160
+characters with user name, computer name, profile paths, SIDs, e-mail, IP and MAC
+addresses replaced by placeholders; the connector scrubs it again on import.
+
+**Import.** `ayin winlog import FILE...` validates every record against the
+allow-list. Errors give the line number and field, never the value. The
+deduplication key is log + record id + UTC time (record ids restart when a log is
+cleared), so re-imports and overlapping exports are no-ops.
+
+**Event-id mapping.** Windows event ids are only unique per provider, so
+`connectors/winlog_events.toml` maps (log, provider, ids) to a type: `boot`,
+`shutdown`, `unexpected_shutdown`, `sleep`, `wake`, `app_crash`, `app_hang`,
+`update_installed`, `update_failed`. Everything else is kept as `other`. A user
+file `winlog_events.toml` in the data directory overrides entries. Crashing
+applications become `application` entities. Use `ayin winlog stats` to see which
+frequent events are unmapped.
+
+**Analyzers** (pure functions, explicit `as_of`, thresholds as keyword parameters):
+
+| Analyzer | Output |
+|---|---|
+| `system_usage`, `usage_gaps` | Sessions from boot/wake to shutdown/sleep, time on per day and month; runs of days without use. Sessions with no end marker are marked as estimated. |
+| `late_night` | Nights per week with the computer on during a night window (default 23:00-05:00): the last 3 weeks against the 8 before. |
+| `unexpected_shutdowns` | Counts, trend, and clusters (2 or more within 7 days). |
+| `recurring_crashes` | The same application crashing or hanging repeatedly (3 or more times on 2 or more days). |
+| `rhythm_drift` | Weekly median first switch-on time shifting by an hour or more (days run 05:00 to 05:00). |
+
+Below a minimum sample size an analyzer emits an `insufficient_data` finding with
+the counts it has and needs, never a conclusion.
+
+**Report.** The SYSTEM ACTIVITY section shows the month's time on, late nights and
+unexpected shutdowns with their trends, clusters, crash episodes and gaps that
+overlap the month, rhythm drift, and any not-enough-data lines.
 
 ---
 
@@ -243,6 +310,10 @@ statement that ends before the export date does not generate false
 - The repository contains **synthetic data only**. The development workflow
   never exposes real data to the coding assistant.
 - Import errors and profile errors never echo cell contents.
+- The Windows log export script writes only allow-listed fields (no user names,
+  computer names or message bodies by default), refuses to write inside the
+  repository, and is run by the user, never by Ayin. The connector rejects any
+  field outside the allow-list.
 - Export refuses to write inside the repository and will not overwrite an
   existing file without `--force`.
 - Tests clear `AYIN_DATA_DIR` automatically, so they cannot load a developer's
@@ -253,10 +324,14 @@ statement that ends before the export date does not generate false
 
 ## 8. Testing and Quality
 
-- **213 automated tests**, linted with ruff, sockets disabled during tests.
+- **380 automated tests**, linted with ruff, sockets disabled during tests.
 - **Ground-truth testing.** A synthetic 12-month dataset contains planted
   patterns, and tests assert that each one is detected and that normal months
   produce no false alarms.
+- **Windows logs** have their own fake generator (about 3 months with late nights
+  rising, one application crashing repeatedly, two unexpected shutdowns in a week,
+  and a week without use), tests for each pattern, and static tests on the export
+  script (field list, no `Where-Object`, parses without running).
 - **End-to-end tests** run the real CLI in a temporary data directory, plus a
   subprocess smoke test.
 - **Property-style guarantees:** idempotent linking, no-op re-import,
@@ -330,6 +405,13 @@ python -m ayin link
 python -m ayin unmatched
 python -m ayin analyze
 python -m ayin report --month 2026-09
+
+# Windows system logs (export first, with your own PowerShell session)
+powershell -ExecutionPolicy Bypass -File scripts\export_winlog.ps1
+python -m ayin winlog import "$env:AYIN_DATA_DIR\winlog\winlog_2026-09-01_2026-12-01.jsonl"
+python -m ayin winlog stats
+python -m ayin analyze
+python -m ayin report --month 2026-10
 python -m ayin insights list
 python -m ayin insights dismiss 3f9a1c
 ```
@@ -353,7 +435,7 @@ ANOMALIES IN 2026-09
    structured (JSON-schema) output to produce explanations and suggested
    actions. A validator rejects any output containing a number that does not
    exist in the source finding. A small evaluation set tracks quality.
-2. **More connectors.** Windows Event Log, Git activity, exported e-mail and chat
+2. **More connectors.** Git activity, exported e-mail and chat
    archives, and a manual log for other domains such as career pipeline tracking
    (applications, responses, follow-ups, skills demanded by saved job postings).
 3. **Search.** SQLite FTS5 for full-text search over messages and notes, then
@@ -377,7 +459,11 @@ ANOMALIES IN 2026-09
   exports used so far contain no starting balance.
 - Review decisions live in the same database file as the events; use
   `insights export` before deleting it.
-- Only one connector (bank CSV) exists so far.
+- Two connectors exist so far (bank CSV and Windows event log).
+- Windows log "on" time is power state, not presence. Fast Startup and Modern
+  Standby change which events Windows records; check `ayin winlog stats` on a
+  first real export before trusting session numbers.
+- Unexpected shutdowns are dated when Windows reports them (at the next boot).
 
 ---
 
