@@ -47,6 +47,7 @@ class Stream:
     type: str | None  # fixed type, or None when `sent`/`received` are used
     type_sent: str | None
     type_received: str | None
+    type_unknown: str | None
     time_field: str
     each: str | None = None
     hashes: tuple[tuple[str, str], ...] = ()  # (kind, field)
@@ -139,12 +140,15 @@ def _parse_stream(origin: str, number: int, raw: object) -> Stream:
         _string(origin, f"{where}: each", each)
         if shape != "map":
             raise _fail(origin, where, "each needs select.shape = 'map'")
-    type_sent = type_received = fixed = None
+    type_sent = type_received = type_unknown = fixed = None
     type_raw = raw.get("type")
     if isinstance(type_raw, dict):
-        type_raw = _table(origin, f"{where}: type", type_raw, {"sent", "received"})
+        type_raw = _table(origin, f"{where}: type", type_raw, {"sent", "received", "unknown"})
         type_sent = _string(origin, f"{where}: type.sent", type_raw.get("sent"))
         type_received = _string(origin, f"{where}: type.received", type_raw.get("received"))
+        type_unknown = type_raw.get("unknown")
+        if type_unknown is not None:
+            _string(origin, f"{where}: type.unknown", type_unknown)
     else:
         fixed = _string(origin, f"{where}: type", type_raw)
     direction = raw.get("direction")
@@ -189,6 +193,7 @@ def _parse_stream(origin: str, number: int, raw: object) -> Stream:
         type=fixed,
         type_sent=type_sent,
         type_received=type_received,
+        type_unknown=type_unknown,
         time_field=_string(origin, f"{where}: time", raw.get("time")),
         each=each,
         hashes=tuple(hashes),

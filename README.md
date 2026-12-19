@@ -358,6 +358,14 @@ user-name lookup, record errors, calibration) and prints *all* problems at once 
 stats, without opening the database or creating the secret key. It exits 1 if a real import
 would be refused.
 
+**Tolerance.** Only the time is essential. A record is dropped (and reported as an error) only
+when its time is missing or invalid, or a field holds the wrong kind of thing. If a link, source,
+sender or value is merely empty, the event is kept without it (the occurrence counter in the
+dedup key keeps it unique), a direct message with no sender gets direction `unknown`, and the
+import prints a separate `kept, field empty` line per stream. Numeric fields given as text
+(`"1,234"`, `" 12 "`) are accepted. Errors are summarised by stream, field and reason with
+counts and the first three record numbers, biggest group first; no group hides another.
+
 **Profile user name.** To tell sent from received direct messages, the importer looks for
 `Profile Info` > `ProfileMap` > `userName` at any depth (exports wrap their sections in extra
 layers), reading nothing else under `Profile Info`. If it is missing, empty or ambiguous, the
@@ -409,7 +417,7 @@ transaction: a failure leaves no partial import.
 
 ## 8. Testing and Quality
 
-- **539 automated tests**, linted with ruff, sockets disabled during tests.
+- **573 automated tests**, linted with ruff, sockets disabled during tests.
 - **Ground-truth testing.** A synthetic 12-month dataset contains planted
   patterns, and tests assert that each one is detected and that normal months
   produce no false alarms.

@@ -36,7 +36,7 @@ from ayin.merchants.linker import link_entities, list_unmatched
 from ayin.merchants.rules import RuleMatcher, RulesError
 from ayin.report import ReportError, render_report
 from ayin.social import stats as social_stats
-from ayin.social.connector import SocialImportError, import_social
+from ayin.social.connector import SocialImportError, import_social, summarize_errors
 from ayin.social.mapping import (
     SocialMappingError,
     load_mapping,
@@ -344,15 +344,21 @@ def cmd_social_import(args: argparse.Namespace) -> int:
                 f"{stream.updated:,} updated, {stream.unchanged:,} unchanged, "
                 f"{len(stream.errors):,} errors"
             )
-    # Stream, record number, field and reason only: record contents are never printed.
-    shown = 0
+    # Grouped by stream and reason, with counts and the first record numbers. Record contents
+    # are never printed, and no group can hide another.
     for stream in result.streams:
-        for error in stream.errors:
-            if shown < MAX_ERROR_LINES:
-                print(f"  stream '{stream.name}' record {error.index:,}: {error.message}")
-            shown += 1
-    if shown > MAX_ERROR_LINES:
-        print(f"  ... and {shown - MAX_ERROR_LINES:,} more")
+        if stream.empty:
+            fields = ", ".join(f"{name} {n:,}" for name, n in sorted(stream.empty.items()))
+            print(f"  stream '{stream.name}': kept, field empty: {fields}")
+    groups = summarize_errors(result)
+    if groups:
+        print(f"  errors ({sum(g.count for g in groups):,} records dropped):")
+    for group in groups:
+        first = ", ".join(f"#{n:,}" for n in group.first)
+        print(
+            f"    stream '{group.stream}', {group.message} "
+            f"({group.count:,} records, first {first})"
+        )
     for note in result.notes:
         print(f"  {note}")
     for warning in result.warnings:

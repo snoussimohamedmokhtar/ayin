@@ -39,6 +39,7 @@ ENUM_REPEAT_CHECK_ABOVE = 10
 ENUM_MIN_AVERAGE_OCCURRENCES = 20
 
 _TIME = re.compile(r"(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})( UTC)?\Z")
+_WHOLE_NUMBER = re.compile(r"\d{1,3}(?:[,. \u00a0\u202f']\d{3})+|\d+")
 _ENUM_VALUE = re.compile(rf"[\w .:/-]{{1,{MAX_ENUM_VALUE_LENGTH}}}\Z")
 
 
@@ -61,6 +62,7 @@ class StreamResult:
     unchanged: int = 0
     copies: int = 1
     errors: list[RecordError] = field(default_factory=list)
+    empty: Counter[str] = field(default_factory=Counter)  # kept, but this field was empty
 
 
 @dataclass
@@ -116,6 +118,23 @@ def _text_field(record: dict, name: str) -> str:
     return value
 
 
+def _is_empty(value: object) -> bool:
+    return value is None or (isinstance(value, str) and not value.strip())
+
+
+def whole_number(value: object) -> int | None:
+    """An integer from a JSON integer or from digits as text ('1,234', ' 12 '), else None."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str):
+        text = value.strip()
+        if _WHOLE_NUMBER.fullmatch(text):
+            return int("".join(ch for ch in text if ch.isdigit()))
+    return None
+
+
 def _records(stream: Stream, node: object) -> list[tuple[str | None, object]]:
     """(group key, record) pairs for the selected node."""
     shape = stream.select.shape
@@ -136,9 +155,14 @@ def _records(stream: Stream, node: object) -> list[tuple[str | None, object]]:
 
 def _extract(
     stream: Stream, node: object, mapping: SocialMapping, username: str | None
-) -> tuple[list[_Raw], list[RecordError]]:
+) -> tuple[list[_Raw], list[RecordError], Counter[str]]:
+    """Reduce records to the mapped fields. Only the time is essential: a record is dropped
+    (and reported as an error) only when its time is missing or invalid, or a field holds
+    something that is not even the right kind of thing. An empty optional field keeps the
+    record, without that field, and is counted in `empty`."""
     raws: list[_Raw] = []
     errors: list[RecordError] = []
+    empty: Counter[str] = Counter()
     for index, (group, record) in enumerate(_records(stream, node), start=1):
         try:
             if not isinstance(record, dict):
@@ -150,16 +174,31 @@ def _extract(
                 raise _Problem(f"field '{stream.time_field}': not a recognised time") from None
             raw = _Raw(index, time_text, moment, group_key=group)
             for kind, name in stream.hashes:
-                raw.content[kind] = _text_field(record, name)
+                value = record.get(name)
+                if _is_empty(value):
+                    empty[name] += 1
+                elif isinstance(value, str):
+                    raw.content[kind] = value
+                else:
+                    raise _Problem(f"field '{name}': must be text")
             if stream.direction_field:
-                sender = _text_field(record, stream.direction_field)
-                same = normalize_name(sender) == username
-                raw.direction = "sent" if same else "received"
+                sender = record.get(stream.direction_field)
+                if _is_empty(sender):
+                    empty[stream.direction_field] += 1
+                    raw.direction = "unknown"
+                elif isinstance(sender, str):
+                    same = normalize_name(sender) == username
+                    raw.direction = "sent" if same else "received"
+                else:
+                    raise _Problem(f"field '{stream.direction_field}': must be text")
             if stream.value_field:
                 value = record.get(stream.value_field)
-                if isinstance(value, bool) or not isinstance(value, int):
-                    raise _Problem(f"field '{stream.value_field}': must be a whole number")
-                raw.value = value
+                if _is_empty(value):
+                    empty[stream.value_field] += 1
+                else:
+                    raw.value = whole_number(value)
+                    if raw.value is None:
+                        raise _Problem(f"field '{stream.value_field}': must be a whole number")
             if stream.calibrate_field:
                 epoch = record.get(stream.calibrate_field)
                 if isinstance(epoch, int | float) and not isinstance(epoch, bool):
@@ -167,7 +206,8 @@ def _extract(
                     raw.epoch = epoch / 1000 if epoch > 1e11 else float(epoch)
             for name, _limit in stream.enums:
                 value = record.get(name)
-                if value is None:
+                if _is_empty(value):
+                    empty[name] += 1
                     continue
                 if not isinstance(value, str):
                     raise _Problem(f"field '{name}': must be text")
@@ -176,7 +216,25 @@ def _extract(
             errors.append(RecordError(index, str(problem)))
             continue
         raws.append(raw)
-    return raws, errors
+    return raws, errors, empty
+
+
+@dataclass(frozen=True)
+class ErrorGroup:
+    stream: str
+    message: str
+    count: int
+    first: tuple[int, ...]  # the first record numbers
+
+
+def summarize_errors(result: ImportResult, first: int = 3) -> list[ErrorGroup]:
+    """Errors grouped by stream and reason, biggest group first. Nothing is cut off."""
+    groups: dict[tuple[str, str], list[int]] = {}
+    for stream in result.streams:
+        for error in stream.errors:
+            groups.setdefault((stream.name, error.message), []).append(error.index)
+    ordered = sorted(groups.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+    return [ErrorGroup(s, m, len(i), tuple(i[:first])) for (s, m), i in ordered]
 
 
 def _enum_problems(stream: Stream, raws: list[_Raw]) -> list[str]:
@@ -245,7 +303,11 @@ def _identity(stream: Stream, raw: _Raw, hasher: Hasher) -> tuple[str, dict[str,
 def _event_type(stream: Stream, raw: _Raw) -> str:
     if stream.type is not None:
         return stream.type
-    return (stream.type_sent if raw.direction == "sent" else stream.type_received) or ""
+    if raw.direction == "sent":
+        return stream.type_sent or ""
+    if raw.direction == "unknown":
+        return stream.type_unknown or f"{stream.name}_unknown"
+    return stream.type_received or ""
 
 
 def _batch_id(conn: sqlite3.Connection, platform: str, name: str, digest: str, rows: int) -> int:
@@ -385,10 +447,14 @@ def import_social(
         except SelectorError as exc:
             problems.append(str(exc))
             continue
-        raws, errors = _extract(stream, selection.node, mapping, username or "")
+        raws, errors, empty = _extract(stream, selection.node, mapping, username or "")
         problems.extend(_enum_problems(stream, raws))
         stream_result = StreamResult(
-            stream.name, found=len(raws) + len(errors), copies=selection.copies, errors=errors
+            stream.name,
+            found=len(raws) + len(errors),
+            copies=selection.copies,
+            errors=errors,
+            empty=empty,
         )
         if selection.copies > 1:
             result.notes.append(
@@ -426,6 +492,7 @@ def _summaries(
             moments,
             sent=sides["sent"] if stream.direction_field else None,
             received=sides["received"] if stream.direction_field else None,
+            unknown=sides["unknown"] if stream.direction_field else None,
         )
         if entry:
             out.append(entry)

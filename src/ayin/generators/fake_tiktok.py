@@ -82,6 +82,10 @@ class Truth:
     dm_sent: int = 0
     dm_received: int = 0
     duplicate_views: int = 3
+    empty_links: int = 3  # views kept without a link
+    empty_sources: int = 4  # off-TikTok records kept without a source
+    dm_unknown: int = 0  # messages with an empty sender
+    post_likes: list[int] = field(default_factory=list)  # the true numbers behind the text
     late_views_before: int = 0
     late_views_after: int = 0
 
@@ -158,6 +162,9 @@ def build_export(
                         truth.late_views_after += 1
                     else:
                         truth.late_views_before += 1
+    views[3]["Link"] = ""
+    views[4]["Link"] = None
+    del views[7]["Link"]
     views.extend(dict(views[10 * i + 5]) for i in range(truth.duplicate_views))
 
     def sparse(count: int, link: str, key: str = "Date", lk: str = "Link") -> list[dict]:
@@ -195,7 +202,13 @@ def build_export(
         }
         for i, c in enumerate(sparse(18, "c"))
     ]
-    posts = [{**p, "Likes": rng.randint(0, 300)} for p in sparse(7, "post")]
+    posts = []
+    for i, post in enumerate(sparse(12, "post")):
+        n_likes = rng.randint(0, 300) if i % 3 else rng.randint(1000, 90000)
+        truth.post_likes.append(n_likes)
+        # the real export writes Likes as text: plain, padded, with thousands separators, or int
+        text = (str(n_likes), f" {n_likes} ", f"{n_likes:,}", n_likes)[i % 4]
+        posts.append({**post, "Likes": text})
     followers = [
         {"Date": f["Date"], "UserName": f"ZZUSERfan{i}"} for i, f in enumerate(sparse(30, "f"))
     ]
@@ -214,6 +227,9 @@ def build_export(
         for _ in range(1400)
     ]
 
+    for record in off[: truth.empty_sources]:
+        record["Source"] = ""
+
     chats: dict[str, list[dict]] = {}
     keys = [f"Chat History with ZZUSERchat{i}" for i in range(4)]
     if extra_chat_key:
@@ -222,13 +238,18 @@ def build_export(
         messages = []
         for i in range(rng.randint(12, 25)):
             sent = rng.random() < 0.55
-            truth.dm_sent += sent
-            truth.dm_received += not sent
+            unknown = keys.index(key) < 2 and i == 0  # two messages with an empty sender
+            truth.dm_unknown += unknown
+            if not unknown:
+                truth.dm_sent += sent
+                truth.dm_received += not sent
             when = _at(rng.choice(_days()), rng.uniform(9, 24))
             messages.append(
                 {
                     "Date": string(when),
-                    "From": SELF_NAME.upper()
+                    "From": ""
+                    if unknown
+                    else SELF_NAME.upper()
                     if sent and i % 2
                     else (SELF_NAME if sent else f"ZZUSERchat{keys.index(key)}"),
                     "Content": f"ZZTEXT message {i}",
@@ -300,7 +321,7 @@ def build_export(
         "followers": len(followers),
         "following": len(following),
         "off_tiktok": len(off),
-        "dm": truth.dm_sent + truth.dm_received,
+        "dm": truth.dm_sent + truth.dm_received + truth.dm_unknown,
         "live_watch": len(live),
         "live_comments": sum(len(v["Comments"]) for v in live.values()),
     }

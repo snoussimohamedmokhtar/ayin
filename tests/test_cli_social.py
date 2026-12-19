@@ -94,7 +94,10 @@ def test_bad_records_show_stream_index_and_field_only(configured, ayin, tmp_path
 
     code, out, err = ayin("social", "import", bad)
 
-    assert code == 0 and "stream 'logins' record 1: field 'Date': not a recognised time" in out
+    assert (
+        code == 0
+        and "stream 'logins', field 'Date': not a recognised time (1 records, first #1)" in out
+    )
     assert "ZZTEXT" not in out + err
 
 

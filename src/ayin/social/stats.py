@@ -20,6 +20,7 @@ class StreamStats:
     hours: list[int] = field(default_factory=lambda: [0] * 24)  # by local hour
     sent: int | None = None
     received: int | None = None
+    unknown: int | None = None
 
     @property
     def span_days(self) -> int:
@@ -32,6 +33,7 @@ def from_moments(
     local_moments: list[datetime],
     sent: int | None = None,
     received: int | None = None,
+    unknown: int | None = None,
 ) -> StreamStats | None:
     """The same summary as `collect`, from records held in memory (used by --dry-run)."""
     if not local_moments:
@@ -46,6 +48,7 @@ def from_moments(
         len(days),
         sent=sent,
         received=received,
+        unknown=unknown,
     )
     for moment in local_moments:
         entry.hours[moment.hour] += 1
@@ -106,6 +109,7 @@ def collect(conn: sqlite3.Connection, platform: str | None = None) -> list[Strea
         if directions:
             entry.sent = directions.get("sent", 0)
             entry.received = directions.get("received", 0)
+            entry.unknown = directions.get("unknown", 0)
         stats.append(entry)
     return stats
 
@@ -125,9 +129,9 @@ def render(stats: list[StreamStats], order: list[str] | None = None) -> str:
             f"{s.active_days:,} active days"
         )
         if s.sent is not None:
-            lines.append(f"  sent {s.sent:,}, received {s.received:,}")
+            lines.append(f"  sent {s.sent:,}, received {s.received:,}, unknown {s.unknown or 0:,}")
         for start in (0, 12):
             cells = " ".join(f"{n:>6,}" for n in s.hours[start : start + 12])
             lines.append(f"  hours {start:02d}-{start + 11:02d} {cells}")
-    lines.append("Hours are local time, from the stored times.")
+    lines.append("Hours are local time.")
     return "\n".join(lines)

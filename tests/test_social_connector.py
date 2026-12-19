@@ -88,13 +88,17 @@ def test_each_distinct_link_gets_its_own_hash(imported, db_conn):
     hashes = {
         json.loads(r[0])["content"]
         for r in db_conn.execute("SELECT metadata FROM events WHERE type = 'view'")
+        if "content" in json.loads(r[0])  # views whose link was empty are kept without one
     }
     assert len(hashes) > 100
 
 
 def test_posts_keep_likes_as_a_value(imported, db_conn):
+    _, truth = imported
     rows = db_conn.execute("SELECT value, unit FROM events WHERE type = 'post'").fetchall()
-    assert rows and all(r["unit"] == "count" and r["value"] is not None for r in rows)
+
+    assert all(r["unit"] == "count" for r in rows)
+    assert sorted(r["value"] for r in rows) == sorted(truth.post_likes)
 
 
 def test_times_are_stored_as_local_and_utc(data_dir, db_conn, export):
@@ -293,7 +297,7 @@ def test_bad_records_are_reported_by_stream_index_and_field_only(data_dir, db_co
     doc, truth = fake.build_export()
     views = fake.sections(doc)["Activity"]["Video Browsing History"]["VideoList"]
     views[0]["Date"] = "ZZTEXT not a time"
-    del views[1]["Link"]
+    del views[1]["Date"]
     views[2] = "ZZTEXT not an object"
     path = tmp_path / "bad.json"
     path.write_text(json.dumps(doc))
@@ -304,7 +308,7 @@ def test_bad_records_are_reported_by_stream_index_and_field_only(data_dir, db_co
     assert stream.inserted == truth.counts["views"] - 3 and len(stream.errors) == 3
     messages = {e.index: e.message for e in stream.errors}
     assert messages[1] == "field 'Date': not a recognised time"
-    assert messages[2] == "field 'Link': missing"
+    assert messages[2] == "field 'Date': missing"
     assert messages[3] == "record: not an object"
     assert "ZZTEXT" not in "".join(messages.values())
 

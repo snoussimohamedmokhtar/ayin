@@ -161,7 +161,7 @@ def test_dry_run_lists_all_simultaneous_problems_at_once(configured, ayin, tmp_p
     assert "no 'userName' found under 'ProfileMap'" in out
     assert "stream 'shares': field 'Method'" in out
     assert "stream 'off_tiktok': field 'Event'" in out
-    assert "stream 'searches' record 1: field 'Date': not a recognised time" in out
+    assert "stream 'searches', field 'Date': not a recognised time (1 records, first #1)" in out
     assert "ZZTEXT" not in out + err
     assert sorted(p.name for p in configured.iterdir()) == ["settings.toml"]
 

@@ -35,7 +35,7 @@ def test_every_mapped_stream_is_found_with_the_planted_count():
         found = select(doc, stream.select, stream.name, mapping.exclude).node
         if stream.select.shape == "list":
             assert len(found) == truth.counts[stream.name], stream.name
-    assert truth.counts["dm"] == truth.dm_sent + truth.dm_received
+    assert truth.counts["dm"] == truth.dm_sent + truth.dm_received + truth.dm_unknown
     assert truth.dm_sent > 0 and truth.dm_received > 0
 
 

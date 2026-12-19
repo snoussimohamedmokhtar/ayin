@@ -113,7 +113,7 @@ enum = { Event = 100 }
 [[stream]]
 name = "dm"
 select = { key = "ChatHistory", under = ["Direct Messages"], shape = "map_of_lists" }
-type = { sent = "dm_sent", received = "dm_received" }
+type = { sent = "dm_sent", received = "dm_received", unknown = "dm_unknown" }
 time = "Date"
 direction = "From"
 group_hash = "conversation"
