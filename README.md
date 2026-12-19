@@ -299,6 +299,30 @@ the counts it has and needs, never a conclusion.
 unexpected shutdowns with their trends, clusters, crash episodes and gaps that
 overlap the month, rhythm drift, and any not-enough-data lines.
 
+### 6.7 Export structure inspector
+
+`ayin inspect FILE` prints only the *shape* of a JSON, JSON Lines or ZIP export: key paths
+(`Activity."Watch History".Items[].Date`), value types, record counts, array lengths, and
+for strings a fixed shape hint (`datetime YYYY-MM-DD HH:MM:SS UTC`, `url`, `email-like`,
+a length bucket, a "free text" flag). It never prints a value, not even a sample, so its
+output is safe to share when designing a connector for a new export format. It needs no
+data folder and writes nothing.
+
+- **Keys can be data too.** Keys are printed only when they look like field names; dates,
+  ids, handles, long names, generated names ("Chat History with ...") and large maps are
+  collapsed to `*`. `--hide-keys` replaces every key by `<key N>`. A key that looks like an
+  ordinary field name but holds a person's name cannot be detected, so use `--hide-keys`
+  when in doubt.
+- **Output guard.** After the report is built, any word that is not one of the tool's own
+  words (or a deliberately printed key) and any run of four or more digits makes the command
+  refuse to print anything.
+- **ZIP files** are read entry by entry in memory and never extracted. Limits: the file size
+  (`--max-size-mb`, default 200, checked before loading), the number of entries
+  (`--max-entries`, default 50), and the total uncompressed size, which is also enforced
+  while reading, so a misleading archive header cannot bypass it.
+- The path syntax lives in `ayin/jsonpath.py` and is the one the upcoming per-platform
+  mapping files will use.
+
 ---
 
 ## 7. Privacy and Security Model
@@ -324,7 +348,7 @@ overlap the month, rhythm drift, and any not-enough-data lines.
 
 ## 8. Testing and Quality
 
-- **380 automated tests**, linted with ruff, sockets disabled during tests.
+- **418 automated tests**, linted with ruff, sockets disabled during tests.
 - **Ground-truth testing.** A synthetic 12-month dataset contains planted
   patterns, and tests assert that each one is detected and that normal months
   produce no false alarms.
@@ -414,6 +438,10 @@ python -m ayin analyze
 python -m ayin report --month 2026-10
 python -m ayin insights list
 python -m ayin insights dismiss 3f9a1c
+
+# look at the structure of an export (JSON, JSONL or ZIP) without showing any value
+python -m ayin inspect export.zip
+python -m ayin inspect export.json --hide-keys
 ```
 
 Illustrative report excerpt (synthetic data):

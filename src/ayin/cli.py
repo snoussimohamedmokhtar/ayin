@@ -31,6 +31,7 @@ from ayin.insights.store import (
     save_run,
     set_status,
 )
+from ayin.inspector import DEFAULT_MAX_ENTRIES, DEFAULT_MAX_MB, InspectError, inspect_file
 from ayin.merchants.linker import link_entities, list_unmatched
 from ayin.merchants.rules import RuleMatcher, RulesError
 from ayin.report import ReportError, render_report
@@ -278,6 +279,20 @@ def cmd_winlog_stats(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_inspect(args: argparse.Namespace) -> int:
+    try:
+        report = inspect_file(
+            args.file,
+            hide_keys=args.hide_keys,
+            max_mb=args.max_size_mb,
+            max_entries=args.max_entries,
+        )
+    except InspectError as exc:
+        raise CliError(str(exc)) from None
+    print(report)
+    return 0
+
+
 def cmd_report(args: argparse.Namespace) -> int:
     try:
         text = render_report(_open_database(), args.month)
@@ -383,6 +398,31 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--profile", required=True, help="bank profile name")
     p.add_argument("--source", default="bank_csv", help="source label (default: bank_csv)")
     p.set_defaults(func=cmd_import)
+
+    p = sub.add_parser(
+        "inspect",
+        help="print only the structure of a JSON/JSONL/ZIP export (never any values)",
+        description="Print key paths, value types, counts and shape hints for a JSON, JSON Lines "
+        "or ZIP file. Never prints values. Keys are shown only when they look like field names; "
+        "use --hide-keys if a key might hold a name. Needs no data folder and writes nothing.",
+    )
+    p.add_argument("file", type=Path, metavar="FILE")
+    p.add_argument("--hide-keys", action="store_true", help="replace every key by <key N>")
+    p.add_argument(
+        "--max-size-mb",
+        type=float,
+        default=DEFAULT_MAX_MB,
+        metavar="MB",
+        help=f"refuse bigger files, or ZIPs that expand beyond this (default {DEFAULT_MAX_MB:g})",
+    )
+    p.add_argument(
+        "--max-entries",
+        type=int,
+        default=DEFAULT_MAX_ENTRIES,
+        metavar="N",
+        help=f"refuse ZIPs with more entries (default {DEFAULT_MAX_ENTRIES})",
+    )
+    p.set_defaults(func=cmd_inspect)
 
     winlog = sub.add_parser("winlog", help="Windows event logs (from scripts/export_winlog.ps1)")
     wsub = winlog.add_subparsers(dest="winlog_command", required=True, metavar="ACTION")
