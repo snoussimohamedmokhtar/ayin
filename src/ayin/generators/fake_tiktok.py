@@ -48,7 +48,27 @@ MARKER_PREFIXES = (
     "192.0.2.",
     "ZZPHOTO",
 )
-EVENTS = ("APP_OPEN", "SEARCH", "VIEW_ITEM", "PURCHASE")
+EVENT_NAMES = tuple(
+    f"EVENT_{name}"
+    for name in (
+        "APP_OPEN",
+        "APP_CLOSE",
+        "SEARCH",
+        "VIEW_ITEM",
+        "PURCHASE",
+        "ADD_TO_CART",
+        "LOGIN",
+        "SIGN_UP",
+        "SHARE",
+        "PAGE_VIEW",
+        "CHECKOUT",
+        "SUBSCRIBE",
+        "TUTORIAL",
+        "LEVEL_UP",
+        "REGISTER",
+    )
+)
+EVENTS = EVENT_NAMES + tuple(f"EVENT_CUSTOM_{i:02d}" for i in range(30))  # 45 distinct
 SHARED_CONTENT = ("video", "sound")
 SHARE_METHODS = ("copy_link", "sms", "whatsapp")
 SOURCES = tuple(f"ZZSRCapp{i}" for i in range(5))
@@ -183,13 +203,15 @@ def build_export(
         {"Date": f["Date"], "UserName": f"ZZUSERfollowing{i}"}
         for i, f in enumerate(sparse(20, "g"))
     ]
+    # 45 event names with skewed but realistic repetition: 1,400 records, so every name repeats
+    weights = [1.0 / (i + 3) for i in range(len(EVENTS))]
     off = [
         {
             "TimeStamp": string(_at(rng.choice(_days()), rng.uniform(8, 23))),
             "Source": rng.choice(SOURCES),
-            "Event": rng.choice(EVENTS),
+            "Event": rng.choices(EVENTS, weights)[0],
         }
-        for _ in range(35)
+        for _ in range(1400)
     ]
 
     chats: dict[str, list[dict]] = {}

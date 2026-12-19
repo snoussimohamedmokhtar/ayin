@@ -349,7 +349,14 @@ source, conversation or live room. Never message, comment or search text, IP add
 devices, or other people's names. For direct messages the sender is compared with the profile
 user name in memory (NFKC, case-insensitive) and only `sent` / `received` is kept. Short
 category fields (`enum`) are accepted only if they have at most the mapped number of distinct
-values; otherwise the whole import is refused, so free text cannot slip in.
+values (a category set with more than 10 values must also repeat: on average at least 20
+records per value, since free text rarely repeats); otherwise the whole import is refused, so
+free text cannot slip in. The message gives counts, never values.
+
+**Dry run.** `ayin social import FILE --dry-run` validates everything (selectors, enum rules,
+user-name lookup, record errors, calibration) and prints *all* problems at once with per-stream
+stats, without opening the database or creating the secret key. It exits 1 if a real import
+would be refused.
 
 **Profile user name.** To tell sent from received direct messages, the importer looks for
 `Profile Info` > `ProfileMap` > `userName` at any depth (exports wrap their sections in extra
@@ -402,7 +409,7 @@ transaction: a failure leaves no partial import.
 
 ## 8. Testing and Quality
 
-- **524 automated tests**, linted with ruff, sockets disabled during tests.
+- **539 automated tests**, linted with ruff, sockets disabled during tests.
 - **Ground-truth testing.** A synthetic 12-month dataset contains planted
   patterns, and tests assert that each one is detected and that normal months
   produce no false alarms.

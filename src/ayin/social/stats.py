@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 
-from ayin.social.connector import SOURCE
+from ayin.social import SOURCE
 
 
 @dataclass
@@ -24,6 +24,32 @@ class StreamStats:
     @property
     def span_days(self) -> int:
         return (self.last_day - self.first_day).days + 1
+
+
+def from_moments(
+    platform: str,
+    stream: str,
+    local_moments: list[datetime],
+    sent: int | None = None,
+    received: int | None = None,
+) -> StreamStats | None:
+    """The same summary as `collect`, from records held in memory (used by --dry-run)."""
+    if not local_moments:
+        return None
+    days = {m.date() for m in local_moments}
+    entry = StreamStats(
+        platform,
+        stream,
+        len(local_moments),
+        min(days),
+        max(days),
+        len(days),
+        sent=sent,
+        received=received,
+    )
+    for moment in local_moments:
+        entry.hours[moment.hour] += 1
+    return entry
 
 
 def collect(conn: sqlite3.Connection, platform: str | None = None) -> list[StreamStats]:

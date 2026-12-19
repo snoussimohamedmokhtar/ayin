@@ -304,10 +304,18 @@ def cmd_inspect(args: argparse.Namespace) -> int:
 def cmd_social_import(args: argparse.Namespace) -> int:
     try:
         mapping = load_mapping(args.platform)
-        offset = local_offset_text()
     except SocialMappingError as exc:
         raise CliError(str(exc), EXIT_USAGE) from None
-    conn = _open_database()
+    extra_problems: list[str] = []
+    try:
+        offset = local_offset_text()
+    except SocialMappingError as exc:
+        if not args.dry_run:
+            raise CliError(str(exc), EXIT_USAGE) from None
+        offset = "+00:00"  # a dry run reports this as one more problem and goes on
+        extra_problems.append(str(exc))
+    # A dry run never opens the database: nothing is created, written or keyed.
+    conn = None if args.dry_run else _open_database()
     try:
         result = import_social(
             conn,
@@ -317,18 +325,25 @@ def cmd_social_import(args: argparse.Namespace) -> int:
             args.max_size_mb,
             args.max_entries,
             settings_username(),
+            dry_run=args.dry_run,
         )
     except SocialImportError as exc:
         raise CliError(str(exc)) from None
     finally:
-        conn.close()
-    print(f"{mapping.platform} export (times shown as local {offset}):")
+        if conn is not None:
+            conn.close()
+    result.problems[:0] = extra_problems
+    label = "Dry run, nothing was written: " if args.dry_run else ""
+    print(f"{label}{mapping.platform} export (times shown as local {offset}):")
     for stream in result.streams:
-        print(
-            f"  {stream.name}: {stream.found:,} found, {stream.inserted:,} imported, "
-            f"{stream.updated:,} updated, {stream.unchanged:,} unchanged, "
-            f"{len(stream.errors):,} errors"
-        )
+        if args.dry_run:
+            print(f"  {stream.name}: {stream.found:,} found, {len(stream.errors):,} errors")
+        else:
+            print(
+                f"  {stream.name}: {stream.found:,} found, {stream.inserted:,} imported, "
+                f"{stream.updated:,} updated, {stream.unchanged:,} unchanged, "
+                f"{len(stream.errors):,} errors"
+            )
     # Stream, record number, field and reason only: record contents are never printed.
     shown = 0
     for stream in result.streams:
@@ -342,6 +357,16 @@ def cmd_social_import(args: argparse.Namespace) -> int:
         print(f"  {note}")
     for warning in result.warnings:
         print(f"  warning: {warning}")
+    if args.dry_run:
+        if result.summaries:
+            print(social_stats.render(result.summaries, [s.name for s in mapping.streams]))
+        if result.problems:
+            print(f"{len(result.problems):,} problem(s); a real import would be refused:")
+            for problem in result.problems:
+                print(f"  - {problem}")
+        else:
+            print("No problems found; a real import would go ahead.")
+        return EXIT_FAILURE if result.problems else 0
     return 0
 
 
@@ -506,6 +531,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--platform", default="tiktok", help="mapping to use (default: tiktok)")
     p.add_argument("--max-size-mb", type=float, default=DEFAULT_MAX_MB, metavar="MB")
     p.add_argument("--max-entries", type=int, default=DEFAULT_MAX_ENTRIES, metavar="N")
+    p.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="check everything and list all problems; write nothing, create no key",
+    )
     p.set_defaults(func=cmd_social_import)
     p = ssub.add_parser("stats", help="per stream: counts, span, active days, hours (no values)")
     p.add_argument("--platform", default=None)

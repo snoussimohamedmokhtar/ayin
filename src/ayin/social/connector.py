@@ -26,14 +26,17 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from ayin.jsonfile import DEFAULT_MAX_ENTRIES, DEFAULT_MAX_MB, JsonFileError, load_single_json
-from ayin.social import calibrate
+from ayin.social import SOURCE, calibrate
+from ayin.social import stats as social_stats
 from ayin.social.mapping import SocialMapping, Stream, parse_offset
 from ayin.social.secret import Hasher, SecretError, open_hasher
 from ayin.social.select import SelectorError, find_chain, select
 
-SOURCE = "social"
 PARSER_VERSION = "1"
 MAX_ENUM_VALUE_LENGTH = 40
+# A category set bigger than this must repeat: free text rarely does. Smaller sets can't carry it.
+ENUM_REPEAT_CHECK_ABOVE = 10
+ENUM_MIN_AVERAGE_OCCURRENCES = 20
 
 _TIME = re.compile(r"(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})( UTC)?\Z")
 _ENUM_VALUE = re.compile(rf"[\w .:/-]{{1,{MAX_ENUM_VALUE_LENGTH}}}\Z")
@@ -65,6 +68,9 @@ class ImportResult:
     streams: list[StreamResult] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    problems: list[str] = field(default_factory=list)  # whole-import refusals (dry run lists all)
+    summaries: list[social_stats.StreamStats] = field(default_factory=list)  # dry run only
+    dry_run: bool = False
 
 
 @dataclass
@@ -173,23 +179,34 @@ def _extract(
     return raws, errors
 
 
-def _check_enums(stream: Stream, raws: list[_Raw]) -> None:
-    """Refuse the whole import if an enum field could be carrying free text."""
+def _enum_problems(stream: Stream, raws: list[_Raw]) -> list[str]:
+    """Why an enum field could be carrying free text (messages never contain values)."""
+    problems = []
     for name, limit in stream.enums:
-        values = {r.enums[name] for r in raws if name in r.enums}
-        if len(values) > limit:
-            raise SocialImportError(
-                f"stream '{stream.name}': field '{name}' has {len(values):,} distinct values "
-                f"(the mapping allows {limit}); it may hold free text, so nothing was imported"
+        values = [r.enums[name] for r in raws if name in r.enums]
+        distinct = set(values)
+        where = f"stream '{stream.name}': field '{name}'"
+        if len(distinct) > limit:
+            problems.append(
+                f"{where} has {len(distinct):,} distinct values (the mapping allows {limit}); "
+                "it may hold free text"
             )
-        if not all(_ENUM_VALUE.match(v) for v in values):
-            raise SocialImportError(
-                f"stream '{stream.name}': field '{name}' has values that do not look like "
-                "short category names; nothing was imported"
+        elif len(distinct) > ENUM_REPEAT_CHECK_ABOVE and (
+            len(values) / len(distinct) < ENUM_MIN_AVERAGE_OCCURRENCES
+        ):
+            problems.append(
+                f"{where} has {len(distinct):,} distinct values over {len(values):,} records "
+                f"(average {len(values) / len(distinct):.1f} per value; at least "
+                f"{ENUM_MIN_AVERAGE_OCCURRENCES} are needed); it may hold free text"
             )
+        if not all(_ENUM_VALUE.match(v) for v in distinct):
+            problems.append(f"{where} has values that do not look like short category names")
+    return problems
 
 
-def _username(root: object, mapping: SocialMapping) -> tuple[str | None, str | None]:
+def _username(
+    root: object, mapping: SocialMapping, problems: list[str]
+) -> tuple[str | None, str | None]:
     """(normalised profile user name, why it was not found), kept in memory only.
 
     The name is looked up by its ancestor chain (Profile Info > ProfileMap > userName) at any
@@ -206,10 +223,11 @@ def _username(root: object, mapping: SocialMapping) -> tuple[str | None, str | N
     if not names:
         return None, f"the '{chain[-1]}' value is empty"
     if len(names) > 1:
-        raise SocialImportError(
+        problems.append(
             f"the profile user name is ambiguous: {len(names)} different '{chain[-1]}' values "
-            f"under '{chain[-2] if len(chain) > 1 else chain[0]}'; nothing was imported"
+            f"under '{chain[-2] if len(chain) > 1 else chain[0]}'"
         )
+        return None, None  # no reason: an override must not resolve an ambiguity
     return names.pop(), None
 
 
@@ -322,45 +340,53 @@ def _upsert_stream(
 
 
 def import_social(
-    conn: sqlite3.Connection,
+    conn: sqlite3.Connection | None,
     path: Path,
     mapping: SocialMapping,
     local_offset: str,
     max_mb: float = DEFAULT_MAX_MB,
     max_entries: int = DEFAULT_MAX_ENTRIES,
     username_override: str | None = None,
+    dry_run: bool = False,
 ) -> ImportResult:
-    """Import one export atomically. Raises SocialImportError (nothing is changed)."""
+    """Import one export atomically. Raises SocialImportError (nothing is changed).
+
+    With `dry_run` everything is validated and every problem is collected into the result;
+    nothing is written, the database is not needed and the secret key is not created.
+    """
     try:
         root, data = load_single_json(path, max_mb, max_entries)
     except JsonFileError as exc:
         raise SocialImportError(str(exc)) from None
-    result = ImportResult()
+    result = ImportResult(dry_run=dry_run)
+    problems = result.problems
     username = None
     if any(s.direction_field for s in mapping.streams):
-        username, reason = _username(root, mapping)
-        if username is None:
+        username, reason = _username(root, mapping, problems)
+        if username is None and reason:
             fallback = normalize_name(username_override) if username_override else ""
-            if not fallback:
-                raise SocialImportError(
-                    f"the profile user name could not be found: {reason}. Sent and received "
-                    "messages cannot be told apart, so nothing was imported. You can set "
-                    "username in settings.toml for exports without a profile name."
+            if fallback:
+                username = fallback
+                result.notes.append(
+                    f"profile user name not found in the export ({reason}); "
+                    "using the username from settings.toml"
                 )
-            username = fallback
-            result.notes.append(
-                f"profile user name not found in the export ({reason}); "
-                "using the username from settings.toml"
-            )
+            else:
+                problems.append(
+                    f"the profile user name could not be found: {reason}. Sent and received "
+                    "messages cannot be told apart. You can set username in settings.toml "
+                    "for exports without a profile name"
+                )
 
     extracted: list[tuple[Stream, list[_Raw], StreamResult]] = []
     for stream in mapping.streams:
         try:
             selection = select(root, stream.select, stream.name, mapping.exclude)
         except SelectorError as exc:
-            raise SocialImportError(str(exc)) from None
-        raws, errors = _extract(stream, selection.node, mapping, username)
-        _check_enums(stream, raws)
+            problems.append(str(exc))
+            continue
+        raws, errors = _extract(stream, selection.node, mapping, username or "")
+        problems.extend(_enum_problems(stream, raws))
         stream_result = StreamResult(
             stream.name, found=len(raws) + len(errors), copies=selection.copies, errors=errors
         )
@@ -372,6 +398,48 @@ def import_social(
         extracted.append((stream, raws, stream_result))
         result.streams.append(stream_result)
 
+    if problems and not dry_run:
+        raise SocialImportError("\n".join([*problems, "nothing was imported"]))
+    if dry_run:
+        result.summaries = _summaries(mapping, extracted, local_offset)
+    else:
+        _write(conn, path, data, mapping, extracted, local_offset)
+        _add_warnings(result, extracted)
+    if not problems:
+        _calibrate(result, mapping, extracted)
+    return result
+
+
+def _summaries(
+    mapping: SocialMapping,
+    extracted: list[tuple[Stream, list[_Raw], StreamResult]],
+    local_offset: str,
+) -> list[social_stats.StreamStats]:
+    tz = parse_offset(local_offset)
+    out = []
+    for stream, raws, _ in extracted:
+        moments = [r.moment_utc.astimezone(tz) for r in raws]
+        sides = Counter(r.direction for r in raws)
+        entry = social_stats.from_moments(
+            mapping.platform,
+            stream.name,
+            moments,
+            sent=sides["sent"] if stream.direction_field else None,
+            received=sides["received"] if stream.direction_field else None,
+        )
+        if entry:
+            out.append(entry)
+    return out
+
+
+def _write(
+    conn: sqlite3.Connection,
+    path: Path,
+    data: bytes,
+    mapping: SocialMapping,
+    extracted: list[tuple[Stream, list[_Raw], StreamResult]],
+    local_offset: str,
+) -> None:
     try:
         with conn:
             hasher = open_hasher(conn)
@@ -396,9 +464,6 @@ def import_social(
                 )
     except SecretError as exc:
         raise SocialImportError(str(exc)) from None
-    _add_warnings(result, extracted)
-    _calibrate(result, mapping, extracted)
-    return result
 
 
 def _add_warnings(

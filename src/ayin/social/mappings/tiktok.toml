@@ -105,7 +105,8 @@ select = { key = "OffTikTokActivityDataList", under = ["Off TikTok Activity"] }
 type = "off_tiktok"
 time = "TimeStamp"
 hash = { source = "Source" }
-enum = { Event = 30 }
+# Event is an event-name category: allow up to 100 names, which must repeat (see README).
+enum = { Event = 100 }
 
 # One array per conversation. Stores time, direction and a keyed hash of the conversation.
 # Content and From are never stored; From is compared with the profile user name in memory.
