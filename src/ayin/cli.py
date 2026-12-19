@@ -35,6 +35,9 @@ from ayin.inspector import DEFAULT_MAX_ENTRIES, DEFAULT_MAX_MB, InspectError, in
 from ayin.merchants.linker import link_entities, list_unmatched
 from ayin.merchants.rules import RuleMatcher, RulesError
 from ayin.report import ReportError, render_report
+from ayin.social import stats as social_stats
+from ayin.social.connector import SocialImportError, import_social
+from ayin.social.mapping import SocialMappingError, load_mapping, local_offset_text
 
 MAX_ERROR_LINES = 20
 EXIT_FAILURE = 1
@@ -293,6 +296,58 @@ def cmd_inspect(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_social_import(args: argparse.Namespace) -> int:
+    try:
+        mapping = load_mapping(args.platform)
+        offset = local_offset_text()
+    except SocialMappingError as exc:
+        raise CliError(str(exc), EXIT_USAGE) from None
+    conn = _open_database()
+    try:
+        result = import_social(
+            conn, args.file, mapping, offset, args.max_size_mb, args.max_entries
+        )
+    except SocialImportError as exc:
+        raise CliError(str(exc)) from None
+    finally:
+        conn.close()
+    print(f"{mapping.platform} export (times shown as local {offset}):")
+    for stream in result.streams:
+        print(
+            f"  {stream.name}: {stream.found:,} found, {stream.inserted:,} imported, "
+            f"{stream.updated:,} updated, {stream.unchanged:,} unchanged, "
+            f"{len(stream.errors):,} errors"
+        )
+    # Stream, record number, field and reason only: record contents are never printed.
+    shown = 0
+    for stream in result.streams:
+        for error in stream.errors:
+            if shown < MAX_ERROR_LINES:
+                print(f"  stream '{stream.name}' record {error.index:,}: {error.message}")
+            shown += 1
+    if shown > MAX_ERROR_LINES:
+        print(f"  ... and {shown - MAX_ERROR_LINES:,} more")
+    for note in result.notes:
+        print(f"  {note}")
+    for warning in result.warnings:
+        print(f"  warning: {warning}")
+    return 0
+
+
+def cmd_social_stats(args: argparse.Namespace) -> int:
+    conn = _open_database()
+    try:
+        stats = social_stats.collect(conn, args.platform)
+    finally:
+        conn.close()
+    try:
+        order = [s.name for s in load_mapping(args.platform or "tiktok").streams]
+    except SocialMappingError:
+        order = None
+    print(social_stats.render(stats, order))
+    return 0
+
+
 def cmd_report(args: argparse.Namespace) -> int:
     try:
         text = render_report(_open_database(), args.month)
@@ -432,6 +487,18 @@ def build_parser() -> argparse.ArgumentParser:
     p = wsub.add_parser("stats", help="counts per log and type, date range, unmapped events")
     p.add_argument("--limit", type=int, default=15, metavar="N")
     p.set_defaults(func=cmd_winlog_stats)
+
+    social = sub.add_parser("social", help="social-media exports (TikTok)")
+    ssub = social.add_subparsers(dest="social_command", required=True, metavar="ACTION")
+    p = ssub.add_parser("import", help="import an export (.json, or a .zip holding one)")
+    p.add_argument("file", type=Path, metavar="FILE")
+    p.add_argument("--platform", default="tiktok", help="mapping to use (default: tiktok)")
+    p.add_argument("--max-size-mb", type=float, default=DEFAULT_MAX_MB, metavar="MB")
+    p.add_argument("--max-entries", type=int, default=DEFAULT_MAX_ENTRIES, metavar="N")
+    p.set_defaults(func=cmd_social_import)
+    p = ssub.add_parser("stats", help="per stream: counts, span, active days, hours (no values)")
+    p.add_argument("--platform", default=None)
+    p.set_defaults(func=cmd_social_stats)
 
     p = sub.add_parser("link", help="link transactions to merchants using the rules")
     p.set_defaults(func=cmd_link)

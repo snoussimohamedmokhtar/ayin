@@ -49,7 +49,10 @@ idea and implements it locally with a small, auditable code base.
 | CLI and deterministic text report | Implemented |
 | Local LLM explanation layer | Designed, not started |
 | Windows system-log connector and analyzers (sessions, late nights, shutdowns, crashes, rhythm) | Implemented |
-| Additional connectors (Git, e-mail, chats) | Planned |
+| Export structure inspector (`ayin inspect`) | Implemented |
+| Social-export connector (TikTok), import and stats | Implemented |
+| Social analyzers, check-ins, correlation findings | Designed, not started |
+| Additional connectors (Git, e-mail, other chats) | Planned |
 | CI pipeline and containerization | Planned |
 
 Current quality gate: **213 automated tests passing, linter clean.**
@@ -237,6 +240,9 @@ insight ID that can be passed to `accept` or `dismiss`.
 | `unmatched` | List unrecognized descriptions. |
 | `winlog import FILE...` | Import Windows log exports (JSON Lines). |
 | `winlog stats [--limit N]` | Events per log with earliest and latest time, counts per type, most common unmapped events. |
+| `inspect FILE [--hide-keys]` | Structure of a JSON/JSONL/ZIP export: paths, types, counts, shape hints. Never prints values. |
+| `social import FILE [--platform NAME]` | Import a social-media export (.json or .zip) with keyed hashes; reports time-zone calibration. |
+| `social stats` | Per stream: records, span, active days, hour histogram, sent/received. No values. |
 | `analyze [--as-of DATE]` | Run all analyzers (bank and system) and save insights. |
 | `report [--month YYYY-MM]` | Print the monthly report. |
 | `insights list / accept / dismiss` | Review insights (git-style ID prefixes). |
@@ -321,7 +327,48 @@ data folder and writes nothing.
   (`--max-entries`, default 50), and the total uncompressed size, which is also enforced
   while reading, so a misleading archive header cannot bypass it.
 - The path syntax lives in `ayin/jsonpath.py` and is the one the upcoming per-platform
-  mapping files will use.
+  mapping files use (`records`-style selectors by terminal key are in `ayin/social/select.py`).
+
+### 6.8 Social exports (TikTok)
+
+`ayin social import FILE` reads a platform data export (a `.json`, or a `.zip` holding exactly
+one JSON file, read in memory and never extracted) into the event store; `ayin social stats`
+prints, per stream, the record count, date span, distinct active days, a 24-bucket hour
+histogram, and for direct messages the sent and received counts. No values are ever printed.
+
+**Mappings.** A platform is described by a TOML file (`src/ayin/social/mappings/tiktok.toml`,
+field names only; `AYIN_DATA_DIR/social/<platform>.toml` replaces it). Each stream selects its
+list by the key it sits under, with optional `under` / `not_under` ancestor keys, because
+exports bury the same list under different parent names. A selector that matches no list, or
+two different lists, is an error naming the stream; byte-identical copies are accepted once
+and reported. Only fields named in the mapping are ever read, and sections such as
+`Profile Info`, `Settings` and `Autofill` are never searched.
+
+**What is stored.** Time, type and a keyed hash (HMAC-SHA256, 128 bits) of the link, user name,
+source, conversation or live room. Never message, comment or search text, IP addresses,
+devices, or other people's names. For direct messages the sender is compared with the profile
+user name in memory (NFKC, case-insensitive) and only `sent` / `received` is kept. Short
+category fields (`enum`) are accepted only if they have at most the mapped number of distinct
+values; otherwise the whole import is refused, so free text cannot slip in.
+
+**The secret.** The hash key lives in `AYIN_DATA_DIR/social_secret.key` and is created on the
+first import into a database without social data. **Back it up together with your database:**
+if it is lost, hashes made with a new key would not match the stored ones, so Ayin refuses to
+create a new key when social data exists and tells you to restore the file. A check value in
+the database also catches a wrong key file.
+
+**Time zones.** Export strings without a zone are read in the mapping's `assume_zone`
+(default UTC; strings ending in ` UTC` are always UTC). Your own local offset is not guessed:
+it is read from `AYIN_DATA_DIR/settings.toml` (`local_offset = "+01:00"`) and the import is
+refused until it is set. At import Ayin also *reports* (never corrects) whether the zone fits:
+the difference between a time string and its epoch value where a record holds both, and the
+shift between the hour-of-day histograms of views and logins (expected 0).
+
+**Idempotent, atomic.** The dedup key uses the raw time string from the file, the stream, the
+keyed content hash and an occurrence counter, not the zone, so re-importing the same export
+(or a zip of it) changes nothing, and re-importing after fixing a zone setting updates the
+stored times of existing rows instead of duplicating them. Each import is a single
+transaction: a failure leaves no partial import.
 
 ---
 
@@ -348,7 +395,7 @@ data folder and writes nothing.
 
 ## 8. Testing and Quality
 
-- **418 automated tests**, linted with ruff, sockets disabled during tests.
+- **507 automated tests**, linted with ruff, sockets disabled during tests.
 - **Ground-truth testing.** A synthetic 12-month dataset contains planted
   patterns, and tests assert that each one is detected and that normal months
   produce no false alarms.
@@ -442,6 +489,10 @@ python -m ayin insights dismiss 3f9a1c
 # look at the structure of an export (JSON, JSONL or ZIP) without showing any value
 python -m ayin inspect export.zip
 python -m ayin inspect export.json --hide-keys
+
+# social export (set local_offset in $env:AYIN_DATA_DIR\settings.toml first)
+python -m ayin social import tiktok_export.zip
+python -m ayin social stats
 ```
 
 Illustrative report excerpt (synthetic data):
