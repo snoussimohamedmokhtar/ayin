@@ -250,6 +250,21 @@ def load_mapping(platform: str) -> SocialMapping:
     return load_mapping_text(resource.read_text(encoding="utf-8"), origin=f"{platform}.toml")
 
 
+def settings_username() -> str | None:
+    """The optional `username` from settings.toml: a fallback for exports without a profile name.
+
+    Used in memory only, to tell sent from received messages. It is never printed or stored.
+    """
+    path = config.user_settings_path()
+    if path is None:
+        return None
+    try:
+        value = tomllib.loads(path.read_text(encoding="utf-8")).get("username")
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return None
+    return value if isinstance(value, str) and value.strip() else None
+
+
 def local_offset_text() -> str:
     """The local UTC offset from AYIN_DATA_DIR/settings.toml, e.g. '+01:00'.
 

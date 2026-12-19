@@ -104,7 +104,9 @@ def test_times_are_stored_as_local_and_utc(data_dir, db_conn, export):
         "SELECT ts, tz_offset, ts_utc, ts_precision FROM events WHERE type = 'login'"
         " ORDER BY ts_utc LIMIT 1"
     ).fetchone()
-    first = min(r["Date"] for r in doc["Activity"]["Login History"]["LoginHistoryList"])
+    first = min(
+        r["Date"] for r in fake.sections(doc)["Activity"]["Login History"]["LoginHistoryList"]
+    )
 
     assert row["ts_utc"] == first.replace(" ", "T") + "Z"
     assert row["tz_offset"] == OFFSET and row["ts_precision"] == "second"
@@ -116,7 +118,7 @@ def test_utc_suffixed_strings_ignore_the_assumed_zone(data_dir, db_conn, export)
     path, doc, _ = export
     mapping = replace(load_mapping("tiktok"), assume_zone="+05:00")
     import_social(db_conn, path, mapping, OFFSET)
-    sample = doc["Comment"]["Comments"]["CommentsList"][0]["date"]
+    sample = fake.sections(doc)["Comment"]["Comments"]["CommentsList"][0]["date"]
     stored = db_conn.execute(
         "SELECT ts_utc FROM events WHERE type = 'comment' AND dedup_key LIKE ?",
         (f"%|{sample}|%",),
@@ -251,7 +253,7 @@ def test_identical_copies_are_used_once_and_reported(data_dir, db_conn, export):
 
 def test_an_enum_with_too_many_values_refuses_the_whole_import(data_dir, db_conn, tmp_path):
     doc, _ = fake.build_export()
-    items = doc["Activity"]["Share History"]["ShareHistoryList"]
+    items = fake.sections(doc)["Activity"]["Share History"]["ShareHistoryList"]
     for i, item in enumerate(items):
         item["Method"] = f"ZZTEXT free text number {i}"
     path = tmp_path / "bad.json"
@@ -270,7 +272,7 @@ def test_an_enum_with_too_many_values_refuses_the_whole_import(data_dir, db_conn
 
 def test_enum_values_that_look_like_sentences_are_refused(data_dir, db_conn, tmp_path):
     doc, _ = fake.build_export()
-    doc["Activity"]["Share History"]["ShareHistoryList"][0]["Method"] = "x" * 80
+    fake.sections(doc)["Activity"]["Share History"]["ShareHistoryList"][0]["Method"] = "x" * 80
     path = tmp_path / "bad.json"
     path.write_text(json.dumps(doc))
 
@@ -289,7 +291,7 @@ def test_excluded_sections_are_never_read(imported, db_conn):
 
 def test_bad_records_are_reported_by_stream_index_and_field_only(data_dir, db_conn, tmp_path):
     doc, truth = fake.build_export()
-    views = doc["Activity"]["Video Browsing History"]["VideoList"]
+    views = fake.sections(doc)["Activity"]["Video Browsing History"]["VideoList"]
     views[0]["Date"] = "ZZTEXT not a time"
     del views[1]["Link"]
     views[2] = "ZZTEXT not an object"
@@ -309,18 +311,18 @@ def test_bad_records_are_reported_by_stream_index_and_field_only(data_dir, db_co
 
 def test_missing_profile_name_refuses_the_import(data_dir, db_conn, tmp_path):
     doc, _ = fake.build_export()
-    del doc["Profile Info"]
+    del fake.sections(doc)["Profile Info"]
     path = tmp_path / "x.json"
     path.write_text(json.dumps(doc))
 
-    with pytest.raises(SocialImportError, match="user name was not found"):
+    with pytest.raises(SocialImportError, match="user name could not be found"):
         import_social(db_conn, path, load_mapping("tiktok"), OFFSET)
     assert count(db_conn) == 0
 
 
 def test_a_user_name_that_matches_nothing_warns(data_dir, db_conn, tmp_path):
     doc, _ = fake.build_export()
-    doc["Profile Info"]["ProfileMap"]["userName"] = "somebody else"
+    fake.sections(doc)["Profile Info"]["ProfileMap"]["userName"] = "somebody else"
     path = tmp_path / "x.json"
     path.write_text(json.dumps(doc))
 
@@ -332,7 +334,7 @@ def test_a_user_name_that_matches_nothing_warns(data_dir, db_conn, tmp_path):
 
 def test_a_missing_list_names_the_stream(data_dir, db_conn, tmp_path):
     doc, _ = fake.build_export()
-    del doc["Activity"]["Login History"]
+    del fake.sections(doc)["Activity"]["Login History"]
     path = tmp_path / "x.json"
     path.write_text(json.dumps(doc))
 

@@ -29,7 +29,7 @@ from ayin.jsonfile import DEFAULT_MAX_ENTRIES, DEFAULT_MAX_MB, JsonFileError, lo
 from ayin.social import calibrate
 from ayin.social.mapping import SocialMapping, Stream, parse_offset
 from ayin.social.secret import Hasher, SecretError, open_hasher
-from ayin.social.select import SelectorError, select
+from ayin.social.select import SelectorError, find_chain, select
 
 SOURCE = "social"
 PARSER_VERSION = "1"
@@ -189,14 +189,28 @@ def _check_enums(stream: Stream, raws: list[_Raw]) -> None:
             )
 
 
-def _username(root: object, mapping: SocialMapping) -> str | None:
-    """The profile user name, looked up by its exact path and kept in memory only."""
-    node = root
-    for key in mapping.username_path:
-        if not isinstance(node, dict) or key not in node:
-            return None
-        node = node[key]
-    return normalize_name(node) if isinstance(node, str) and node.strip() else None
+def _username(root: object, mapping: SocialMapping) -> tuple[str | None, str | None]:
+    """(normalised profile user name, why it was not found), kept in memory only.
+
+    The name is looked up by its ancestor chain (Profile Info > ProfileMap > userName) at any
+    depth, because exports wrap their sections in layers of varying depth. The reason names
+    the missing step and never contains a value.
+    """
+    chain = mapping.username_path
+    found = find_chain(root, chain, mapping.exclude)
+    if not found.values:
+        if found.reached == 0:
+            return None, f"no '{chain[0]}' section in the export"
+        return None, f"no '{chain[found.reached]}' found under '{chain[found.reached - 1]}'"
+    names = {normalize_name(v) for v in found.values if isinstance(v, str) and normalize_name(v)}
+    if not names:
+        return None, f"the '{chain[-1]}' value is empty"
+    if len(names) > 1:
+        raise SocialImportError(
+            f"the profile user name is ambiguous: {len(names)} different '{chain[-1]}' values "
+            f"under '{chain[-2] if len(chain) > 1 else chain[0]}'; nothing was imported"
+        )
+    return names.pop(), None
 
 
 def _identity(stream: Stream, raw: _Raw, hasher: Hasher) -> tuple[str, dict[str, str]]:
@@ -314,6 +328,7 @@ def import_social(
     local_offset: str,
     max_mb: float = DEFAULT_MAX_MB,
     max_entries: int = DEFAULT_MAX_ENTRIES,
+    username_override: str | None = None,
 ) -> ImportResult:
     """Import one export atomically. Raises SocialImportError (nothing is changed)."""
     try:
@@ -321,12 +336,22 @@ def import_social(
     except JsonFileError as exc:
         raise SocialImportError(str(exc)) from None
     result = ImportResult()
-    username = _username(root, mapping)
-    if any(s.direction_field for s in mapping.streams) and username is None:
-        raise SocialImportError(
-            "the profile user name was not found at the mapped path, so sent and received "
-            "messages cannot be told apart; nothing was imported"
-        )
+    username = None
+    if any(s.direction_field for s in mapping.streams):
+        username, reason = _username(root, mapping)
+        if username is None:
+            fallback = normalize_name(username_override) if username_override else ""
+            if not fallback:
+                raise SocialImportError(
+                    f"the profile user name could not be found: {reason}. Sent and received "
+                    "messages cannot be told apart, so nothing was imported. You can set "
+                    "username in settings.toml for exports without a profile name."
+                )
+            username = fallback
+            result.notes.append(
+                f"profile user name not found in the export ({reason}); "
+                "using the username from settings.toml"
+            )
 
     extracted: list[tuple[Stream, list[_Raw], StreamResult]] = []
     for stream in mapping.streams:

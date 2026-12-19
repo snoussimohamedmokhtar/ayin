@@ -32,6 +32,7 @@ END = date(2026, 11, 29)
 LATE_RECENT_FROM = date(2026, 11, 9)
 SELF_NAME = "ZZUSERself"
 ENTRY_NAME = "user_data_tiktok.json"
+LAYER = "Data Export"  # the real export has one extra top-level layer above its sections
 
 # Substrings that must never appear in the database or in any output.
 MARKER_PREFIXES = (
@@ -89,14 +90,25 @@ def _session_starts(rng: random.Random, day: date) -> list[datetime]:
     return sorted(starts)
 
 
+def sections(doc: dict) -> dict:
+    """The dict holding the export's sections, with or without the extra top-level layer."""
+    return doc[LAYER] if LAYER in doc else doc
+
+
 def build_export(
-    *, string_offset_hours: int = 0, login_shift_hours: int = 0, extra_chat_key: str | None = None
+    *,
+    string_offset_hours: int = 0,
+    login_shift_hours: int = 0,
+    extra_chat_key: str | None = None,
+    extra_layer: bool = True,
 ) -> tuple[dict, Truth]:
     """The fake export as a dict, and the planted truth.
 
     `string_offset_hours`: the zone the no-zone time strings are written in (0 = UTC, as TikTok
     does; 1 would be local time). `login_shift_hours` moves every login, to test the histogram
     comparison. `extra_chat_key` adds a second conversation under that (marker) key.
+    `extra_layer` puts
+    every section under one extra top-level key, like the real export (False: no such layer).
     """
     rng = random.Random(SEED)
     truth = Truth()
@@ -223,6 +235,8 @@ def build_export(
     doc = {
         "Profile Info": {
             "ProfileMap": {"userName": SELF_NAME, "bioDescription": "ZZTEXT bio ZZSECRETbio"},
+            # a decoy: nothing under Profile Info may ever be picked up as a stream
+            "LoginHistoryList": [{"Date": "2000-01-01 00:00:00", "IP": "192.0.2.250"}],
         },
         "Autofill": {"AutofillList": [{"Value": "ZZSECRETautofill"}]},
         "Status List": {"Status": [{"Note": "ZZSECRETstatus"}]},
@@ -248,6 +262,8 @@ def build_export(
         "Off TikTok Activity": {"OffTikTokActivityDataList": newest_first(off, "TimeStamp")},
         "Live": {"WatchLiveMap": live},
     }
+    if extra_layer:
+        doc = {LAYER: doc}
     truth.counts = {
         "views": len(views),
         "logins": len(logins),

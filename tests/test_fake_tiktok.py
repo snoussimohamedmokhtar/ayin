@@ -57,9 +57,9 @@ def test_late_night_viewing_rises_in_the_last_three_weeks():
 def test_off_tiktok_list_appears_twice_with_identical_content():
     doc, _ = fake.build_export()
 
-    assert doc["Activity"]["Mirror"] == doc["Off TikTok Activity"]
+    assert fake.sections(doc)["Activity"]["Mirror"] == fake.sections(doc)["Off TikTok Activity"]
 
 
 def test_loadable_by_the_shared_reader():
     root, _ = load_single_json(COMMITTED / "fake_tiktok.zip")
-    assert "Activity" in root
+    assert "Activity" in fake.sections(root)

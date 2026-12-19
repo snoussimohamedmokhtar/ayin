@@ -37,7 +37,12 @@ from ayin.merchants.rules import RuleMatcher, RulesError
 from ayin.report import ReportError, render_report
 from ayin.social import stats as social_stats
 from ayin.social.connector import SocialImportError, import_social
-from ayin.social.mapping import SocialMappingError, load_mapping, local_offset_text
+from ayin.social.mapping import (
+    SocialMappingError,
+    load_mapping,
+    local_offset_text,
+    settings_username,
+)
 
 MAX_ERROR_LINES = 20
 EXIT_FAILURE = 1
@@ -305,7 +310,13 @@ def cmd_social_import(args: argparse.Namespace) -> int:
     conn = _open_database()
     try:
         result = import_social(
-            conn, args.file, mapping, offset, args.max_size_mb, args.max_entries
+            conn,
+            args.file,
+            mapping,
+            offset,
+            args.max_size_mb,
+            args.max_entries,
+            settings_username(),
         )
     except SocialImportError as exc:
         raise CliError(str(exc)) from None

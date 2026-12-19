@@ -351,6 +351,13 @@ user name in memory (NFKC, case-insensitive) and only `sent` / `received` is kep
 category fields (`enum`) are accepted only if they have at most the mapped number of distinct
 values; otherwise the whole import is refused, so free text cannot slip in.
 
+**Profile user name.** To tell sent from received direct messages, the importer looks for
+`Profile Info` > `ProfileMap` > `userName` at any depth (exports wrap their sections in extra
+layers), reading nothing else under `Profile Info`. If it is missing, empty or ambiguous, the
+import stops and names the step that failed, never a value. For an export that has no profile
+name, set an optional `username = "..."` in `AYIN_DATA_DIR/settings.toml`: it is used only when
+the export has none, only in memory, and is never printed or stored in the database.
+
 **The secret.** The hash key lives in `AYIN_DATA_DIR/social_secret.key` and is created on the
 first import into a database without social data. **Back it up together with your database:**
 if it is lost, hashes made with a new key would not match the stored ones, so Ayin refuses to
@@ -395,7 +402,7 @@ transaction: a failure leaves no partial import.
 
 ## 8. Testing and Quality
 
-- **507 automated tests**, linted with ruff, sockets disabled during tests.
+- **524 automated tests**, linted with ruff, sockets disabled during tests.
 - **Ground-truth testing.** A synthetic 12-month dataset contains planted
   patterns, and tests assert that each one is detected and that normal months
   produce no false alarms.

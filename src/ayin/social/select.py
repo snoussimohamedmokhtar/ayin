@@ -95,3 +95,39 @@ def select(
             "narrow it with under / not_under",
         )
     return Selection(found[0], len(found))
+
+
+@dataclass(frozen=True)
+class ChainResult:
+    values: list[object]  # the values of the keys that completed the chain
+    reached: int  # how many chain steps were found before the first missing one
+
+
+def find_chain(
+    root: object, chain: tuple[str, ...], skip: frozenset[str] = frozenset()
+) -> ChainResult:
+    """Values of key `chain[-1]` anywhere whose ancestors include chain[:-1], in that order.
+
+    Only dictionary keys are walked; the one thing read is the value of the final key, so a
+    neighbouring field in the same section is never looked at. Sections in `skip` are not
+    entered (the first chain element is always allowed: it is the section being asked about).
+    """
+    values: list[object] = []
+    reached = 0
+    last = len(chain) - 1
+    stack: list[tuple[object, int]] = [(root, 0)]
+    while stack:
+        current, progress = stack.pop()
+        if not isinstance(current, dict):
+            continue
+        for key, value in current.items():
+            if key in skip and key != chain[0]:
+                continue
+            if progress == last and key == chain[last]:
+                values.append(value)
+                reached = len(chain)
+            step = progress + 1 if progress < last and key == chain[progress] else progress
+            reached = max(reached, step)
+            if isinstance(value, dict):
+                stack.append((value, step))
+    return ChainResult(values, reached)

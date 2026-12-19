@@ -58,7 +58,9 @@ def test_calibration_never_changes_stored_times(data_dir, db_conn, tmp_path):
     ).fetchone()[0]
     doc, _ = fake.build_export(string_offset_hours=1)
     first = min(
-        c["CommentTime"] for room in doc["Live"]["WatchLiveMap"].values() for c in room["Comments"]
+        c["CommentTime"]
+        for room in fake.sections(doc)["Live"]["WatchLiveMap"].values()
+        for c in room["Comments"]
     )
 
     assert stored == first.replace(" ", "T") + "Z"  # strings still read as UTC
