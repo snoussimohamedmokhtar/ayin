@@ -97,3 +97,12 @@ def socev(
         conversation=conversation,
         direction=direction,
     )
+
+
+def socdays(stream: str, first_day: date, counts: list[int], *, hour: int = 20, step_s: int = 30):
+    """`counts[i]` events on day first_day + i, starting at `hour`, `step_s` seconds apart."""
+    out = []
+    for i, n in enumerate(counts):
+        start = datetime(first_day.year, first_day.month, first_day.day, hour) + timedelta(days=i)
+        out += [socev(stream, start + timedelta(seconds=k * step_s), f"{i}-{k}") for k in range(n)]
+    return out

@@ -6,8 +6,11 @@ from datetime import date
 
 from ayin.analysis.findings import Finding
 from ayin.analysis.social.data import SocialEvent
+from ayin.analysis.social.volume import daily_volume
 
 
 def analyze_social(events: list[SocialEvent], *, as_of: date) -> list[Finding]:
     """All social findings in a fixed analyzer order. Each stream uses its own as-of date."""
-    return []
+    return [
+        *daily_volume(events, as_of=as_of),
+    ]
