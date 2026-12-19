@@ -68,3 +68,32 @@ def day_session(day: str, start: str = "08:00", end: str = "18:00", end_type="sh
     first = date.fromisoformat(day)
     last = first + timedelta(days=1) if end < start else first
     return [sysev(f"{day} {start}", "boot"), sysev(f"{last.isoformat()} {end}", end_type)]
+
+
+def socev(
+    stream: str,
+    local: datetime | str,
+    tag: object = None,
+    *,
+    content: str | None = None,
+    conversation: str | None = None,
+    direction: str | None = None,
+    event_type: str | None = None,
+):
+    """A social event at a local (+01:00) wall-clock time; `tag` only makes the key unique."""
+    from ayin.analysis.social.data import SocialEvent
+
+    n = next(_ids)
+    moment = datetime.fromisoformat(local.replace(" ", "T")) if isinstance(local, str) else local
+    aware = moment.replace(tzinfo=timezone(timedelta(hours=1)))
+    return SocialEvent(
+        event_id=n,
+        dedup_key=f"tiktok|{stream}|{n}|{tag}",
+        stream=stream,
+        type=event_type or stream,
+        local=moment,
+        utc=aware.astimezone(UTC),
+        content=content,
+        conversation=conversation,
+        direction=direction,
+    )

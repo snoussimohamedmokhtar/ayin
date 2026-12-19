@@ -13,7 +13,7 @@ from ayin.analysis.findings import Finding, make_finding
 from ayin.analysis.periods import Period, month_key
 from ayin.analysis.system.data import SysEvent, sort_key
 from ayin.analysis.system.sessions import build_sessions, minutes_per_day
-from ayin.analysis.system.weeks import complete_weeks, insufficient_data, week_key, week_start
+from ayin.analysis.timeline import complete_weeks, insufficient_data, week_key, week_start
 
 REPORTED_AT_BOOT = (
     "Windows records an unexpected shutdown during the next boot, so each date is when "

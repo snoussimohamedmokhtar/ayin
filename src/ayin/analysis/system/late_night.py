@@ -10,7 +10,7 @@ from ayin.analysis.findings import Finding, make_finding
 from ayin.analysis.periods import Period, month_key
 from ayin.analysis.system.data import SysEvent
 from ayin.analysis.system.sessions import Session, build_sessions, minutes_per_day
-from ayin.analysis.system.weeks import (
+from ayin.analysis.timeline import (
     clock_text,
     complete_weeks,
     insufficient_data,

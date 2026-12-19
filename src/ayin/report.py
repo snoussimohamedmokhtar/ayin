@@ -13,7 +13,7 @@ from datetime import date
 
 from ayin.analysis.money import format_minor
 from ayin.analysis.periods import month_key, month_period
-from ayin.analysis.system.weeks import minutes_text
+from ayin.analysis.timeline import minutes_text
 from ayin.connectors.winlog_json import SOURCE as WINLOG_SOURCE
 from ayin.insights.store import Insight, latest_run, list_insights, run_sources
 

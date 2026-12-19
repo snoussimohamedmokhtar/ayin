@@ -16,6 +16,8 @@ from ayin.analysis.cashflow import project_cashflow
 from ayin.analysis.data import Txn
 from ayin.analysis.findings import Finding
 from ayin.analysis.recurring import detect_recurring
+from ayin.analysis.social import analyze_social
+from ayin.analysis.social.data import SocialEvent
 from ayin.analysis.summary import monthly_summary
 from ayin.analysis.system.crashes import recurring_crashes
 from ayin.analysis.system.data import SysEvent
@@ -47,13 +49,30 @@ def system_events_as_of(events: list[SysEvent], as_of: date) -> list[SysEvent]:
     return [e for e in events if e.day <= as_of]
 
 
+def social_events_as_of(events: list[SocialEvent], as_of: date) -> list[SocialEvent]:
+    return [e for e in events if e.day <= as_of]
+
+
 def coverage(
-    txns: list[Txn], system_events: list[SysEvent], *, as_of: date
+    txns: list[Txn],
+    system_events: list[SysEvent],
+    social_events: list[SocialEvent] = (),
+    *,
+    as_of: date,
 ) -> list[SourceCoverage]:
-    """Per source label, the visible data range, count and effective as-of date."""
+    """Per source label, the visible data range, count and effective as-of date.
+
+    Each social stream is its own source ('social:views'): they cover very different spans.
+    """
     days_by_source: dict[str, list[date]] = {}
-    for item in [*transactions_as_of(txns, as_of), *system_events_as_of(system_events, as_of)]:
-        days_by_source.setdefault(item.source, []).append(item.day)
+    for item in [
+        *transactions_as_of(txns, as_of),
+        *system_events_as_of(system_events, as_of),
+        *social_events_as_of(list(social_events), as_of),
+    ]:
+        days_by_source.setdefault(getattr(item, "coverage_name", item.source), []).append(
+            item.day
+        )
     return [
         SourceCoverage(name, min(days), max(days), len(days), min(as_of, max(days)))
         for name, days in sorted(days_by_source.items())
@@ -61,7 +80,11 @@ def coverage(
 
 
 def analyze(
-    txns: list[Txn], *, as_of: date, system_events: list[SysEvent] = ()
+    txns: list[Txn],
+    *,
+    as_of: date,
+    system_events: list[SysEvent] = (),
+    social_events: list[SocialEvent] = (),
 ) -> list[Finding]:
     """All findings, in a fixed analyzer order. Data after `as_of` is ignored."""
     findings: list[Finding] = []
@@ -85,4 +108,7 @@ def analyze(
             *recurring_crashes(events, as_of=system_as_of),
             *rhythm_drift(events, as_of=system_as_of),
         ]
+    social = social_events_as_of(list(social_events), as_of)
+    if social:
+        findings += analyze_social(social, as_of=as_of)  # each stream uses its own as-of
     return findings

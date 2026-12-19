@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from ayin.analysis.findings import Finding, make_finding
 from ayin.analysis.periods import Period
 from ayin.analysis.system.data import SysEvent, sort_key
-from ayin.analysis.system.weeks import insufficient_data
+from ayin.analysis.timeline import insufficient_data
 from ayin.connectors.winlog_mapping import CRASH_TYPES
 
 

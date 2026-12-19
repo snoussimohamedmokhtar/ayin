@@ -13,7 +13,14 @@ from pathlib import Path
 
 from ayin import config
 from ayin.analysis.data import UNCATEGORIZED, load_transactions
-from ayin.analysis.pipeline import analyze, coverage, system_events_as_of, transactions_as_of
+from ayin.analysis.pipeline import (
+    analyze,
+    coverage,
+    social_events_as_of,
+    system_events_as_of,
+    transactions_as_of,
+)
+from ayin.analysis.social.data import load_social_events
 from ayin.analysis.system.data import load_system_events
 from ayin.connectors.csv_bank import import_csv
 from ayin.connectors.profiles import ProfileError, available_profiles
@@ -174,27 +181,39 @@ def cmd_analyze(args: argparse.Namespace) -> int:
     conn = _open_database()
     txns = load_transactions(conn)
     system_events = load_system_events(conn)
-    if not txns and not system_events:
-        raise CliError("No data yet. Run `ayin import` or `ayin winlog import` first.")
+    social_events = load_social_events(conn)
+    if not txns and not system_events and not social_events:
+        raise CliError(
+            "No data yet. Run `ayin import`, `ayin winlog import` or `ayin social import` first."
+        )
     # Default: the last day of data, not today. An export ends on its export
     # date; counting days after it would invent missed payments or gaps.
-    as_of = args.as_of or max(item.day for item in [*txns, *system_events])
+    as_of = args.as_of or max(item.day for item in [*txns, *system_events, *social_events])
     visible = transactions_as_of(txns, as_of)
     visible_events = system_events_as_of(system_events, as_of)
-    if not visible and not visible_events:
+    visible_social = social_events_as_of(social_events, as_of)
+    if not visible and not visible_events and not visible_social:
         raise CliError(f"No data on or before {as_of.isoformat()}.")
 
-    findings = analyze(visible, as_of=as_of, system_events=visible_events)
-    result = save_run(
-        conn, findings, visible, as_of=as_of, now=_now(), system_events=visible_events
+    findings = analyze(
+        visible, as_of=as_of, system_events=visible_events, social_events=visible_social
     )
-    days = [item.day for item in [*visible, *visible_events]]
+    result = save_run(
+        conn,
+        findings,
+        visible,
+        as_of=as_of,
+        now=_now(),
+        system_events=visible_events,
+        social_events=visible_social,
+    )
+    days = [item.day for item in [*visible, *visible_events, *visible_social]]
     print(
         f"Analysed {min(days).isoformat()}..{max(days).isoformat()} as of {as_of.isoformat()}: "
         f"{len(findings)} findings ({result.new} new, {result.updated} updated, "
         f"{result.unchanged} unchanged)."
     )
-    sources = coverage(visible, visible_events, as_of=as_of)
+    sources = coverage(visible, visible_events, visible_social, as_of=as_of)
     if len(sources) > 1 or any(src.as_of != as_of for src in sources):
         for src in sources:
             print(

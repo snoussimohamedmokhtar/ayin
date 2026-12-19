@@ -1,4 +1,6 @@
-"""ISO weeks (Monday to Sunday, local time) and the shared 'insufficient data' finding."""
+"""ISO weeks (Monday to Sunday, local time), trend helpers and the 'insufficient data' finding.
+
+Shared by the system (Windows log) and the social analyzers."""
 
 from __future__ import annotations
 
@@ -54,3 +56,31 @@ def insufficient_data(
         summary=f"Not enough data for {label} yet: {have_text} (need {need_text}).",
         evidence=(),
     )
+
+
+def trend_ratio(recent: float, baseline: float, threshold: float) -> str:
+    """'up', 'down' or 'steady' by relative change (threshold 0.2 = 20%)."""
+    if baseline == 0:
+        return "up" if recent > 0 else "steady"
+    change = (recent - baseline) / baseline
+    return "up" if change >= threshold else "down" if change <= -threshold else "steady"
+
+
+def trend_points(recent: float, baseline: float, points: float) -> str:
+    """'up', 'down' or 'steady' by absolute difference (same unit as the inputs)."""
+    if recent >= baseline + points:
+        return "up"
+    if recent <= baseline - points:
+        return "down"
+    return "steady"
+
+
+def sample_evidence(items: list, limit: int = 50) -> list[int]:
+    """Event ids of at most `limit` items, evenly spread (deterministic).
+
+    A finding about 100,000 views must not reference all of them.
+    """
+    if len(items) <= limit:
+        return [item.event_id for item in items]
+    step = len(items) / limit
+    return [items[int(i * step)].event_id for i in range(limit)]

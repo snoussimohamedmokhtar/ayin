@@ -12,7 +12,7 @@ from ayin.analysis.system.sessions import (
     system_usage,
     usage_gaps,
 )
-from ayin.analysis.system.weeks import complete_weeks
+from ayin.analysis.timeline import complete_weeks
 from ayin.generators import fake_winlog as fake
 
 AS_OF = date(2026, 11, 29)

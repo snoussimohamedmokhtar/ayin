@@ -16,6 +16,7 @@ from datetime import date, datetime
 from ayin.analysis.data import Txn
 from ayin.analysis.findings import FINGERPRINT_VERSION, Finding
 from ayin.analysis.pipeline import coverage
+from ayin.analysis.social.data import SocialEvent
 from ayin.analysis.system.data import SysEvent
 
 STATUSES = ("new", "accepted", "dismissed")
@@ -77,7 +78,7 @@ def _payload(finding: Finding) -> str:
 
 
 def _evidence_refs(
-    finding: Finding, by_event_id: dict[int, Txn | SysEvent]
+    finding: Finding, by_event_id: dict[int, Txn | SysEvent | SocialEvent]
 ) -> list[tuple[str, str]]:
     refs = {(by_event_id[i].source, by_event_id[i].dedup_key) for i in finding.evidence}
     return sorted(refs)
@@ -91,20 +92,21 @@ def save_run(
     as_of: date,
     now: datetime,
     system_events: Sequence[SysEvent] = (),
+    social_events: Sequence[SocialEvent] = (),
 ) -> SaveResult:
     """Record one analysis run and upsert its findings by fingerprint (one transaction).
 
-    `txns` and `system_events` must be what the findings were computed from: it
+    `txns`, `system_events` and `social_events` must be what the findings were computed from: it
     is how event ids in the evidence become (source, dedup_key) pairs.
     """
     findings = list(findings)
-    by_event_id = {item.event_id: item for item in [*txns, *system_events]}
+    by_event_id = {item.event_id: item for item in [*txns, *system_events, *social_events]}
     stamp = _timestamp(now)
     counts = {"new": 0, "updated": 0, "unchanged": 0}
 
     with conn:
         # Only data up to as_of counts, whatever the caller passed in.
-        sources = coverage(txns, list(system_events), as_of=as_of)
+        sources = coverage(txns, list(system_events), list(social_events), as_of=as_of)
         run_id = conn.execute(
             "INSERT INTO analysis_runs (as_of, ran_at, data_start, data_end, txn_count,"
             " finding_count) VALUES (?, ?, ?, ?, ?, ?)",

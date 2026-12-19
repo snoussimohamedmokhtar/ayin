@@ -10,8 +10,11 @@ from ayin.connectors.profiles.fake_bank_tn import PROFILE
 from ayin.connectors.winlog_json import import_winlog
 from ayin.db import get_connection, init_schema
 from ayin.generators.fake_bank_year import generate_year
+from ayin.generators.fake_tiktok import generate as generate_tiktok
 from ayin.generators.fake_winlog import generate as generate_winlog
 from ayin.merchants.linker import link_entities
+from ayin.social.connector import import_social
+from ayin.social.mapping import load_mapping
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -59,6 +62,20 @@ def winlog_db(tmp_path_factory) -> sqlite3.Connection:
         import_winlog(conn, path)
     yield conn
     conn.close()
+
+
+@pytest.fixture(scope="session")
+def social_db(tmp_path_factory) -> sqlite3.Connection:
+    """The fake TikTok export (12 weeks of views, 2 years of followers), imported. Read-only."""
+    out = tmp_path_factory.mktemp("social")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv(DATA_DIR_ENV, str(out))  # the keyed-hash secret lives here
+        conn = get_connection(str(out / "social.db"))
+        init_schema(conn)
+        export, _zip = generate_tiktok(out / "export")
+        import_social(conn, export, load_mapping("tiktok"), "+01:00")
+        yield conn
+        conn.close()
 
 
 @pytest.fixture

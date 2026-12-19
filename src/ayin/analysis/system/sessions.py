@@ -14,7 +14,7 @@ from datetime import date, datetime, timedelta
 from ayin.analysis.findings import Finding, make_finding
 from ayin.analysis.periods import Period, complete_months, month_key, month_period
 from ayin.analysis.system.data import SysEvent, sort_key
-from ayin.analysis.system.weeks import minutes_text, week_key, week_start
+from ayin.analysis.timeline import minutes_text, week_key, week_start
 from ayin.connectors.winlog_mapping import SESSION_ENDS, SESSION_STARTS
 
 # An unexpected-shutdown event this soon after a boot explains why the previous
