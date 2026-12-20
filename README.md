@@ -392,6 +392,33 @@ keyed content hash and an occurrence counter, not the zone, so re-importing the 
 stored times of existing rows instead of duplicating them. Each import is a single
 transaction: a failure leaves no partial import.
 
+### 6.9 Social analysis
+
+`ayin analyze` also analyses imported social data, with no LLM and no cross-stream guessing.
+Each stream is its own coverage source (`social:views`, `social:dm`, ...), is analysed up to its
+own last day, and every finding states the complete ISO weeks (or months) it used. The last
+day of a stream is treated as possibly partial. Below the minimum window an analyzer emits an
+`insufficient_data` finding with counts instead of a conclusion. All numbers are counts of
+records logged in the export: the wording is "views logged" and "volume", never time watched.
+
+| Finding | What it measures |
+|---|---|
+| `social_daily_volume`, `social_quiet_week` | Views logged per day, last 4 weeks vs the 8 before (±20%); weeks under 40% of the median week are listed as low-volume weeks (no cause suggested). |
+| `social_late_night` | Weekly share of views logged 23:00-05:00 (+5 points), and median views logged 00:00-05:00 per night. |
+| `social_rhythm_drift` | The longest quiet gap of each day (searched 12:00 to 12:00), weekly medians of its start and end; a shift of 60 minutes or more is flagged. Not sleep. |
+| `social_rewatch` | Share of views whose link hash was seen in the previous 28 days (+5 points). Needs a full look-back. |
+| `social_sessions`, `social_long_session` | Estimated sessions (gap limit 10 min; minutes = last - first + 1) per week and long sessions (120+ estimated minutes) per week, with the 3 longest. Marked robust only when a 5-minute gap gives the same direction. |
+| `social_checking_frequency` | Login events (likely app opens) per week, plus a diagnostic: the share of view sessions starting within 5 minutes after a login, against a chance level from session starts moved 3 hours earlier and later (30 sessions minimum). |
+| `social_dm_rhythm` | Late-night share of sent messages, sent share, median active chats per week. Unknown-direction messages are left out and counted. |
+| `social_network_growth` | Followers and following added per complete month (last 3 vs 6 before, ±30%); the lists are snapshots of who is still there. |
+
+Thresholds and windows are keyword parameters of the analyzer functions. `ayin report` shows a
+SOCIAL ACTIVITY section: low-volume weeks of the month, then each trend as of the analysis date.
+
+**Calibration.** `ayin social stats --gaps [--stream NAME]` prints only numbers: quantiles of the
+seconds between consecutive records, and session counts with estimated minutes (median, p90,
+max) for gap limits of 5, 10 and 30 minutes. It was used to choose the session gap.
+
 ---
 
 ## 7. Privacy and Security Model
@@ -417,7 +444,7 @@ transaction: a failure leaves no partial import.
 
 ## 8. Testing and Quality
 
-- **573 automated tests**, linted with ruff, sockets disabled during tests.
+- **736 automated tests**, linted with ruff, sockets disabled during tests.
 - **Ground-truth testing.** A synthetic 12-month dataset contains planted
   patterns, and tests assert that each one is detected and that normal months
   produce no false alarms.

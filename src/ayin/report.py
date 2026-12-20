@@ -24,6 +24,20 @@ EVENT_TYPES = ("price_change", "missed_recurring", "anomaly")
 SYSTEM_EVENT_TYPES = ("shutdown_cluster", "recurring_crash", "usage_gap")
 SYSTEM_TREND_TYPES = ("late_night", "unexpected_shutdowns", "rhythm_drift")
 SYSTEM_ANALYSES = ("late_night", "unexpected_shutdowns", "recurring_crashes", "rhythm_drift")
+SOCIAL_PREFIX = "social:"
+# Social findings in the order they are shown; quiet weeks are dated, the rest are trends.
+SOCIAL_TREND_TYPES = (
+    "social_daily_volume",
+    "social_late_night",
+    "social_rhythm_drift",
+    "social_rewatch",
+    "social_sessions",
+    "social_long_session",
+    "social_checking_frequency",
+    "social_dm_rhythm",
+    "social_network_growth",
+)
+SOCIAL_TYPES = (*SOCIAL_TREND_TYPES, "social_quiet_week")
 REVIEW_HINT = "see `ayin insights list --status new`"
 
 
@@ -47,12 +61,16 @@ def render_report(conn: sqlite3.Connection, month: str | None = None) -> str:
     sources = run_sources(conn, run["id"])
     has_winlog = any(source["source"] == WINLOG_SOURCE for source in sources)
     # Runs saved before per-source tracking existed had bank data only.
-    has_bank = not sources or any(source["source"] != WINLOG_SOURCE for source in sources)
+    has_social = any(source["source"].startswith(SOCIAL_PREFIX) for source in sources)
+    has_bank = not sources or any(
+        source["source"] != WINLOG_SOURCE and not source["source"].startswith(SOCIAL_PREFIX)
+        for source in sources
+    )
     lines = [
         f"AYIN MONTHLY REPORT  {month}",
         f"Data {run['data_start']}..{run['data_end']}, analysed as of {run['as_of']}",
     ]
-    if has_winlog:
+    if has_winlog or has_social:
         lines.append("Sources:")
         lines += [
             f"  {src['source']} {src['data_start']}..{src['data_end']} "
@@ -64,6 +82,8 @@ def render_report(conn: sqlite3.Connection, month: str | None = None) -> str:
         lines += _bank_sections(month, insights, in_month)
     if has_winlog:
         lines += _system_activity(month, insights)
+    if has_social:
+        lines += _social_activity(month, insights)
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
@@ -258,4 +278,49 @@ def _system_activity(month: str, insights: list[Insight]) -> list[str]:
         lines.append(f"  {len(earlier)} system insights from other months are still new: "
                      f"{REVIEW_HINT}")
     lines.append("  (\"On\" means the computer was running, not that someone was using it.)")
+    return [*lines, ""]
+
+
+def _is_social_analysis(insight: Insight) -> bool:
+    return insight.type == "insufficient_data" and insight.numbers["analysis"].startswith("social_")
+
+
+def _social_activity(month: str, insights: list[Insight]) -> list[str]:
+    """Social-export section: low-volume weeks of the month, then trends as of the analysis date.
+
+    Everything here counts records logged; none of it is time watched.
+    """
+    lines = [f"SOCIAL ACTIVITY IN {month}"]
+    quiet = sorted(
+        (i for i in insights if i.type == "social_quiet_week" and _overlaps(i, month)),
+        key=lambda i: (i.period_start, i.fingerprint),
+    )
+    if quiet:
+        for insight in quiet:
+            lines += _wrapped(f"{insight.summary} {_tag(insight)}")
+    else:
+        lines.append("  no low-volume week in this month")
+    rank = {kind: n for n, kind in enumerate(SOCIAL_TREND_TYPES)}
+    trends = sorted(
+        (i for i in insights if i.type in rank),
+        key=lambda i: (rank[i.type], i.numbers.get("stream", ""), i.fingerprint),
+    )
+    for insight in trends:
+        lines += _wrapped(f"{insight.summary} {_tag(insight)}")
+    for insight in sorted(
+        (i for i in insights if _is_social_analysis(i)), key=lambda i: i.numbers["analysis"]
+    ):
+        lines += _wrapped(f"{insight.summary} {_tag(insight)}")
+    for insight in [*quiet, *trends]:
+        lines += _note(insight)
+    earlier = [
+        i for i in insights
+        if i.type == "social_quiet_week" and i.status == "new" and not _overlaps(i, month)
+    ]
+    if earlier:
+        lines.append(
+            f"  {len(earlier)} low-volume week{'s' if len(earlier) > 1 else ''} from other months "
+            f"{'are' if len(earlier) > 1 else 'is'} still new: {REVIEW_HINT}"
+        )
+    lines.append("  (Counts of records logged in the export; no durations, not time watched.)")
     return [*lines, ""]

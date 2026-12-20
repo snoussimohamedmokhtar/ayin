@@ -124,6 +124,7 @@ def sessions(
     period = Period(recent[0], week_end(recent[-1]))
     recent_set = set(recent)
     recent_sessions = [s for s in main if s.week in recent_set]
+    noun = stream[:-1] if stream.endswith("s") else stream
     common = {"stream": stream, "window": window_text(window.weeks)}
     weeks_text = f"({week_key(recent[0])}..{week_key(recent[-1])})"
 
@@ -151,7 +152,7 @@ def sessions(
                 "length_trend": len_trend,
             },
             summary=(
-                f"Estimated {stream} sessions per week {_word(trend)}: median {r_count:g} over the "
+                f"Estimated {noun} sessions per week {_word(trend)}: median {r_count:g} over the "
                 f"last {len(recent)} weeks {weeks_text}, against {b_count:g} over the "
                 f"{len(baseline)} weeks before (gap limit {gap_minutes} min). At "
                 f"{check_gap_minutes} min: {r_check:g} against {b_check:g} "
@@ -198,7 +199,7 @@ def sessions(
                 "change_threshold_percent": round(long_change * 100),
             },
             summary=(
-                f"Estimated {stream} sessions of {long_minutes} minutes or more "
+                f"Estimated {noun} sessions of {long_minutes} minutes or more "
                 f"{_word(long_trend)}: {r_long:.2f} per week over the last {len(recent)} weeks "
                 f"{weeks_text}, against {b_long:.2f} over the {len(baseline)} weeks before. "
                 "Longest in the last weeks: "

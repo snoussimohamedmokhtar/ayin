@@ -68,6 +68,16 @@ INSIGHT_TYPES = (
     "shutdown_cluster",
     "recurring_crash",
     "rhythm_drift",
+    "social_daily_volume",
+    "social_quiet_week",
+    "social_late_night",
+    "social_rhythm_drift",
+    "social_rewatch",
+    "social_sessions",
+    "social_long_session",
+    "social_checking_frequency",
+    "social_dm_rhythm",
+    "social_network_growth",
     "insufficient_data",
 )
 DEFAULT_STATUSES = ("new", "accepted")  # dismissed insights are hidden unless asked for
