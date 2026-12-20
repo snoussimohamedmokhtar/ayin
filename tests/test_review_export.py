@@ -44,7 +44,7 @@ def test_export_is_keyed_by_fingerprint_with_status_and_note_only(stored):
 
     data = export_reviews(stored)
 
-    assert data["format"] == 1 and data["fingerprint_version"] == FINGERPRINT_VERSION
+    assert data["format"] == 2 and data["fingerprint_version"] == FINGERPRINT_VERSION
     assert data["insights"] == {
         anomaly.fingerprint: {"status": "dismissed", "note": "bought a sofa"},
         price.fingerprint: {"status": "accepted", "note": None},
@@ -134,7 +134,7 @@ GOOD_KEY = "a" * 64
     [
         ([], "Not an Ayin review export"),
         ({"insights": {}}, "Unsupported review export format"),
-        (_data({}, format=2), "Unsupported review export format"),
+        (_data({}, format=3), "Unsupported review export format"),
         (_data({}, fingerprint_version=99), "different fingerprint version"),
         (_data({"abc": {"status": "new", "note": None}}), "not a fingerprint"),
         (_data({GOOD_KEY: {"status": "maybe", "note": None}}), "status must be one of"),
@@ -241,7 +241,7 @@ def test_cli_export_does_not_overwrite_without_force(tmp_path, monkeypatch, ayin
     assert code == 1 and "--force" in err and target.read_text() == "keep me"
 
     assert ayin("insights", "export", target, "--force")[0] == 0
-    assert json.loads(target.read_text())["format"] == 1
+    assert json.loads(target.read_text())["format"] == 2
 
 
 def test_cli_export_refuses_to_write_inside_the_repo(ayin, data_dir):

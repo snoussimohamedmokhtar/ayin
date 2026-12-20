@@ -524,7 +524,7 @@ def _make_status_command(status: str) -> Callable[[argparse.Namespace], int]:
 
 def cmd_insights_export(args: argparse.Namespace) -> int:
     path: Path = args.file
-    # Notes are the user's own words about their finances: never write them into the repo.
+    # Notes and check-ins are the user's own: never write them into the repo.
     if config.is_inside_repo(path):
         raise CliError(f"Refusing to write inside the source repo: {path}", EXIT_USAGE)
     if path.exists() and not args.force:
@@ -537,7 +537,8 @@ def cmd_insights_export(args: argparse.Namespace) -> int:
         )
     except OSError as exc:
         raise CliError(f"Cannot write {path}: {type(exc).__name__}") from None
-    print(f"Exported {len(data['insights'])} reviewed insights to {path}")
+    extra = f" and {len(data['checkins'])} check-ins" if data["checkins"] else ""
+    print(f"Exported {len(data['insights'])} reviewed insights{extra} to {path}")
     return 0
 
 
@@ -556,6 +557,11 @@ def cmd_insights_import(args: argparse.Namespace) -> int:
         f"{result.applied} updated, {result.unchanged} unchanged, "
         f"{result.unknown} not in this database."
     )
+    if result.has_checkins:
+        print(
+            f"Check-ins: {result.checkins_applied} added or updated, "
+            f"{result.checkins_unchanged} unchanged."
+        )
     if result.unknown:
         print("Run `ayin analyze` first so those insights exist, then import again.")
     return 0

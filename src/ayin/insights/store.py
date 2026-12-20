@@ -18,6 +18,7 @@ from ayin.analysis.findings import FINGERPRINT_VERSION, Finding
 from ayin.analysis.pipeline import coverage
 from ayin.analysis.social.data import SocialEvent
 from ayin.analysis.system.data import SysEvent
+from ayin.checkins import valid_score
 
 STATUSES = ("new", "accepted", "dismissed")
 MIN_PREFIX = 6
@@ -123,8 +124,14 @@ def save_run(
             "INSERT INTO analysis_run_sources (run_id, source, data_start, data_end,"
             " event_count, as_of) VALUES (?, ?, ?, ?, ?, ?)",
             [
-                (run_id, c.name, c.data_start.isoformat(), c.data_end.isoformat(), c.count,
-                 c.as_of.isoformat())
+                (
+                    run_id,
+                    c.name,
+                    c.data_start.isoformat(),
+                    c.data_end.isoformat(),
+                    c.count,
+                    c.as_of.isoformat(),
+                )
                 for c in sources
             ],
         )
@@ -250,8 +257,7 @@ def list_insights(
         params.extend(types)
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = conn.execute(
-        f"SELECT i.* FROM insights i {where}"
-        " ORDER BY i.period_start, i.type, i.fingerprint",
+        f"SELECT i.* FROM insights i {where} ORDER BY i.period_start, i.type, i.fingerprint",
         params,
     ).fetchall()
     return [_to_insight(conn, row, latest_id) for row in rows]
@@ -330,7 +336,9 @@ def set_status(
 
 # --- review export / import (statuses survive deleting and rebuilding the database) ---
 
-REVIEW_FORMAT = 1
+REVIEW_FORMAT = 2  # 2 adds the check-ins section; 1 files still import
+READABLE_FORMATS = (1, 2)
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 @dataclass(frozen=True)
@@ -338,6 +346,9 @@ class ReviewImport:
     applied: int  # status or note changed
     unchanged: int
     unknown: int  # fingerprints not in this database (run `ayin analyze` first)
+    checkins_applied: int = 0  # check-ins added or changed
+    checkins_unchanged: int = 0
+    has_checkins: bool = False  # the file carried a check-ins section
 
 
 def export_reviews(conn: sqlite3.Connection) -> dict:
@@ -350,10 +361,13 @@ def export_reviews(conn: sqlite3.Connection) -> dict:
         "SELECT fingerprint, status, note FROM insights"
         " WHERE status != 'new' OR note IS NOT NULL ORDER BY fingerprint"
     ).fetchall()
+    checkins = conn.execute("SELECT date, mood, energy FROM checkins ORDER BY date").fetchall()
     return {
         "format": REVIEW_FORMAT,
         "fingerprint_version": FINGERPRINT_VERSION,
         "insights": {r["fingerprint"]: {"status": r["status"], "note": r["note"]} for r in rows},
+        # Private values: the CLI refuses to write this file inside the source repo.
+        "checkins": {r["date"]: {"mood": r["mood"], "energy": r["energy"]} for r in checkins},
     }
 
 
@@ -364,9 +378,24 @@ def import_reviews(conn: sqlite3.Connection, data: object, *, now: datetime) -> 
     file changes nothing. Messages never quote values from the file.
     """
     entries = _validated_reviews(data)
+    checkins = _validated_checkins(data)
     stamp = _timestamp(now)
     applied = unchanged = unknown = 0
+    checkins_applied = checkins_unchanged = 0
     with conn:
+        for day, (mood, energy) in checkins.items():
+            row = conn.execute(
+                "SELECT mood, energy FROM checkins WHERE date = ?", (day,)
+            ).fetchone()
+            if row is not None and (row["mood"], row["energy"]) == (mood, energy):
+                checkins_unchanged += 1
+                continue
+            conn.execute(
+                "INSERT INTO checkins (date, mood, energy, created_at) VALUES (?, ?, ?, ?)"
+                " ON CONFLICT(date) DO UPDATE SET mood = excluded.mood, energy = excluded.energy",
+                (day, mood, energy, stamp),
+            )
+            checkins_applied += 1
         for fingerprint, (status, note) in entries.items():
             row = conn.execute(
                 "SELECT status, note FROM insights WHERE fingerprint = ?", (fingerprint,)
@@ -382,15 +411,22 @@ def import_reviews(conn: sqlite3.Connection, data: object, *, now: datetime) -> 
                     (status, note, stamp, fingerprint),
                 )
                 applied += 1
-    return ReviewImport(applied=applied, unchanged=unchanged, unknown=unknown)
+    return ReviewImport(
+        applied=applied,
+        unchanged=unchanged,
+        unknown=unknown,
+        checkins_applied=checkins_applied,
+        checkins_unchanged=checkins_unchanged,
+        has_checkins=bool(checkins),
+    )
 
 
 def _validated_reviews(data: object) -> dict[str, tuple[str, str | None]]:
     if not isinstance(data, dict) or not isinstance(data.get("insights"), dict):
         raise InsightError("Not an Ayin review export (expected an object with 'insights').")
-    if data.get("format") != REVIEW_FORMAT:
+    if data.get("format") not in READABLE_FORMATS:
         raise InsightError(
-            f"Unsupported review export format (this version reads {REVIEW_FORMAT})."
+            f"Unsupported review export format (this version reads {REVIEW_FORMAT} and older)."
         )
     if data.get("fingerprint_version") != FINGERPRINT_VERSION:
         raise InsightError(
@@ -410,4 +446,32 @@ def _validated_reviews(data: object) -> dict[str, tuple[str, str | None]]:
         if note is not None and not isinstance(note, str):
             raise InsightError(f"{label}: note must be text or null")
         entries[fingerprint] = (status, note)
+    return entries
+
+
+def _validated_checkins(data: dict) -> dict[str, tuple[int, int]]:
+    """The check-ins of an export, checked whole before anything is written.
+
+    Messages name the entry's position only, never a date's mood or energy.
+    """
+    section = data.get("checkins")
+    if section is None:
+        return {}
+    if data.get("format") != REVIEW_FORMAT or not isinstance(section, dict):
+        raise InsightError("The check-ins section is not valid for this export format.")
+    entries = {}
+    for position, (day, entry) in enumerate(sorted(section.items(), key=lambda kv: str(kv[0])), 1):
+        label = f"check-in entry {position}"
+        if not isinstance(day, str) or not _DATE.fullmatch(day):
+            raise InsightError(f"{label}: the key is not a date (YYYY-MM-DD)")
+        try:
+            date.fromisoformat(day)
+        except ValueError:
+            raise InsightError(f"{label}: the key is not a real date") from None
+        if not isinstance(entry, dict) or set(entry) != {"mood", "energy"}:
+            raise InsightError(f"{label}: expected exactly 'mood' and 'energy'")
+        mood, energy = entry["mood"], entry["energy"]
+        if not (valid_score(mood) and valid_score(energy)):
+            raise InsightError(f"{label}: mood and energy must be whole numbers from 1 to 5")
+        entries[day] = (mood, energy)
     return entries
