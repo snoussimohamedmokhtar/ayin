@@ -107,3 +107,67 @@ def test_the_fake_export_gets_a_finding_per_list(social_events):
     assert [f.numbers.get("stream") for f in findings] == ["followers", "following"]
     assert all(f.type == "social_network_growth" for f in findings)
     assert all(f.numbers["window"].count("..") == 1 for f in findings)
+
+
+def views_at(*days):
+    return [socev("views", datetime(*day, 12, 0), "v") for day in days]
+
+
+def test_a_list_that_stopped_growing_counts_zero_up_to_the_export_end():
+    followers = months_of("followers", [10] * 6)  # Jan-Jun 2025, one more on 2025-07-05
+    export = views_at((2025, 12, 15), (2026, 1, 20))
+    (finding,) = only(run(followers + export), "followers")
+    n = finding.numbers
+
+    assert n["window"] == "2025-02..2025-12"
+    assert n["recent_months"] == ["2025-10", "2025-11", "2025-12"]
+    assert n["recent_mean_added_per_month"] == 0.0 and n["trend"] == "down"
+    assert n["export_end"] == "2026-01-20" and n["last_addition"] == "2025-07-05"
+    assert n["no_new_since"] == "2025-07-05"
+    assert "No new followers since 2025-07-05." in finding.summary
+
+
+def test_no_quiet_line_while_additions_are_recent():
+    (finding,) = only(run(months_of("followers", [10] * 12)), "followers")
+
+    assert finding.numbers["no_new_since"] is None
+    assert "No new" not in finding.summary
+
+
+def test_the_quiet_line_needs_more_than_sixty_days():
+    followers = months_of("followers", [10] * 9)  # last addition 2025-10-05
+    sixty = only(run(followers + views_at((2025, 12, 4))), "followers")[0]
+    sixty_one = only(run(followers + views_at((2025, 12, 5))), "followers")[0]
+
+    assert sixty.numbers["no_new_since"] is None
+    assert sixty_one.numbers["no_new_since"] == "2025-10-05"
+
+
+def test_each_list_ends_at_the_export_end_not_at_its_own_last_record():
+    both = months_of("followers", [10] * 12) + months_of("following", [4] * 8)
+    both += views_at((2026, 3, 10))
+    by_stream = {f.numbers["stream"]: f for f in run(both)}
+
+    assert by_stream["followers"].numbers["window"].endswith("..2026-02")
+    assert by_stream["following"].numbers["window"].endswith("..2026-02")
+    assert by_stream["following"].numbers["recent_mean_added_per_month"] == 0.0
+
+
+def test_ten_additions_are_needed_across_the_two_periods():
+    nine = only(run(months_of("followers", [1] * 12)), "followers")[0]
+    ten = only(run(months_of("followers", [1] * 11 + [2])), "followers")[0]
+
+    assert nine.type == "insufficient_data"
+    assert nine.numbers["analysis"] == "social_network_growth_followers"
+    assert nine.numbers["have"] == {
+        "additions_in_recent_and_baseline_months": 9,
+        "complete_months": 11,
+    }
+    assert nine.numbers["need"] == {"additions_in_recent_and_baseline_months": 10}
+    assert ten.type == "social_network_growth"
+
+
+def test_the_minimum_additions_is_a_parameter():
+    events = months_of("followers", [1] * 12)
+
+    assert only(run(events, min_additions=9), "followers")[0].type == "social_network_growth"

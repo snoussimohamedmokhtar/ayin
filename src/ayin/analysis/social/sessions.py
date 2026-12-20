@@ -80,6 +80,7 @@ def sessions(
     min_baseline_weeks: int = 4,
     change: float = 0.20,
     long_change: float = 0.50,
+    min_long_sessions: int = 5,
 ) -> list[Finding]:
     """`social_sessions` (count and length) and `social_long_session` (long ones per week)."""
     window = stream_window(events, stream, as_of)
@@ -175,7 +176,10 @@ def sessions(
 
     r_long = statistics.mean(_per_week(main, recent, is_long))
     b_long = statistics.mean(_per_week(main, baseline, is_long))
-    long_trend = trend_ratio(r_long, b_long, long_change)
+    r_total = sum(_per_week(main, recent, is_long))
+    b_total = sum(_per_week(main, baseline, is_long))
+    too_few = r_total + b_total < min_long_sessions
+    long_trend = "too_few" if too_few else trend_ratio(r_long, b_long, long_change)
     longest = sorted((s for s in recent_sessions), key=lambda s: (-s.minutes, s.events[0].utc))[:3]
     longest_numbers = [{"date": s.day.isoformat(), "estimated_minutes": s.minutes} for s in longest]
     found.append(
@@ -193,16 +197,25 @@ def sessions(
                 "baseline_weeks": [week_key(w) for w in baseline],
                 "recent_long_sessions_per_week": round(r_long, 2),
                 "baseline_long_sessions_per_week": round(b_long, 2),
-                "recent_long_sessions": sum(_per_week(main, recent, is_long)),
-                "baseline_long_sessions": sum(_per_week(main, baseline, is_long)),
+                "recent_long_sessions": r_total,
+                "baseline_long_sessions": b_total,
+                "min_long_sessions": min_long_sessions,
                 "longest_recent_sessions": longest_numbers,
                 "change_threshold_percent": round(long_change * 100),
             },
             summary=(
-                f"Estimated {noun} sessions of {long_minutes} minutes or more "
-                f"{_word(long_trend)}: {r_long:.2f} per week over the last {len(recent)} weeks "
-                f"{weeks_text}, against {b_long:.2f} over the {len(baseline)} weeks before. "
-                "Longest in the last weeks: "
+                (
+                    f"Too few long sessions to call a trend: {r_total} of {long_minutes} "
+                    f"estimated minutes or more in the last {len(recent)} weeks {weeks_text}, "
+                    f"{b_total} in the {len(baseline)} weeks before (at least "
+                    f"{min_long_sessions} in total are needed). "
+                    if too_few
+                    else f"Estimated {noun} sessions of {long_minutes} minutes or more "
+                    f"{_word(long_trend)}: {r_long:.2f} per week over the last {len(recent)} "
+                    f"weeks {weeks_text}, against {b_long:.2f} over the {len(baseline)} weeks "
+                    "before. "
+                )
+                + "Longest in the last weeks: "
                 + (
                     ", ".join(
                         f"{n['date']} ({n['estimated_minutes']} min)" for n in longest_numbers

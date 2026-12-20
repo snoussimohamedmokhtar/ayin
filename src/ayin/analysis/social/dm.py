@@ -106,20 +106,12 @@ def dm_rhythm(
     late_trend = trend_points(late_r, late_b, share_points)
     bal_trend = trend_points(bal_r, bal_b, share_points)
     chats_trend = trend_ratio(chats_r, chats_b, conversations_change)
-    changed = [
-        text
-        for text, trend in (
-            (
-                f"late-night share of sent {late_trend} ({late_r:.0f}% against {late_b:.0f}%)",
-                late_trend,
-            ),
-            (f"share of messages sent {bal_trend} ({bal_r:.0f}% against {bal_b:.0f}%)", bal_trend),
-            (f"active chats per week {chats_trend} ({chats_r:g} against {chats_b:g})", chats_trend),
-        )
-        if trend != "steady"
-    ]
-    overall = "changed" if changed else "steady"
-    summary_change = "; ".join(changed) if changed else "no measure moved past its threshold"
+    overall = "steady" if late_trend == bal_trend == chats_trend == "steady" else "changed"
+    summary_change = (
+        f"late-night share of sent messages {late_r:.0f}% against {late_b:.0f}% ({late_trend}); "
+        f"share of messages sent {bal_r:.0f}% against {bal_b:.0f}% ({bal_trend}); "
+        f"median active chats per week {chats_r:g} against {chats_b:g} ({chats_trend})"
+    )
     return [
         make_finding(
             "social_dm_rhythm",

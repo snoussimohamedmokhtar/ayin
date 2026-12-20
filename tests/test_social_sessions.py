@@ -68,7 +68,7 @@ def test_steady_sessions_are_steady_and_robust():
     s = found["social_sessions"]
     assert s.numbers["trend"] == "steady" and s.numbers["robust"] is True
     assert s.numbers["recent_sessions_per_week"] == 7.0
-    assert found["social_long_session"].numbers["trend"] == "steady"
+    assert found["social_long_session"].numbers["trend"] == "too_few"
 
 
 @pytest.mark.parametrize(
@@ -150,7 +150,7 @@ def test_long_threshold_is_a_parameter_and_inclusive():
 def test_a_long_session_before_the_recent_weeks_is_baseline():
     found = by_type(run(build(5, long_weeks={2: 2})))["social_long_session"]
 
-    assert found.numbers["baseline_long_sessions"] == 2 and found.numbers["trend"] == "down"
+    assert found.numbers["baseline_long_sessions"] == 2 and found.numbers["trend"] == "too_few"
     assert found.numbers["recent_long_sessions"] == 0
 
 
@@ -189,3 +189,30 @@ def test_the_fake_export_finds_its_planted_long_session(social_events):
     assert found["social_long_session"].numbers["baseline_long_sessions"] >= 1
     assert truth.long_session is not None
     assert found["social_sessions"].numbers["gap_minutes"] == 10
+
+
+def test_long_session_trend_needs_five_in_total_across_both_periods():
+    four = by_type(run(build(5, long_weeks={2: 2, 9: 2})))["social_long_session"]
+    five = by_type(run(build(5, long_weeks={2: 2, 9: 3})))["social_long_session"]
+
+    assert four.numbers["trend"] == "too_few"
+    assert (four.numbers["recent_long_sessions"], four.numbers["baseline_long_sessions"]) == (2, 2)
+    assert five.numbers["trend"] != "too_few" and five.numbers["trend"] == "up"
+
+
+def test_too_few_long_sessions_say_so_with_both_counts_and_still_list_the_longest():
+    found = by_type(run(build(5, long_weeks={2: 1, 9: 1})))["social_long_session"]
+
+    assert "Too few long sessions to call a trend: 1 of 120 estimated minutes or more" in (
+        found.summary
+    )
+    assert "1 in the 8 weeks before" in found.summary
+    assert "Longest in the last weeks:" in found.summary and "130 min" in found.summary
+    assert len(found.numbers["longest_recent_sessions"]) == 3
+    assert "is up" not in found.summary and "is down" not in found.summary
+
+
+def test_the_minimum_long_sessions_is_a_parameter():
+    events = build(5, long_weeks={2: 1, 9: 1})
+
+    assert by_type(run(events, min_long_sessions=2))["social_long_session"].numbers["trend"] == "up"

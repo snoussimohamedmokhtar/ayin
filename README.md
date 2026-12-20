@@ -409,7 +409,7 @@ records logged in the export: the wording is "views logged" and "volume", never 
 | `social_rewatch` | Share of views whose link hash was seen in the previous 28 days (+5 points). Needs a full look-back. |
 | `social_sessions`, `social_long_session` | Estimated sessions (gap limit 10 min; minutes = last - first + 1) per week and long sessions (120+ estimated minutes) per week, with the 3 longest. Marked robust only when a 5-minute gap gives the same direction. |
 | `social_checking_frequency` | Login events (likely app opens) per week, plus a diagnostic: the share of view sessions starting within 5 minutes after a login, against a chance level from session starts moved 3 hours earlier and later (30 sessions minimum). |
-| `social_dm_rhythm` | Late-night share of sent messages, sent share, median active chats per week. Unknown-direction messages are left out and counted. |
+| `social_dm_rhythm` | Late-night share of sent messages, sent share, median active chats per week (all three always listed with their values). Unknown-direction messages are left out and counted. |
 | `social_network_growth` | Followers and following added per complete month (last 3 vs 6 before, ±30%); the lists are snapshots of who is still there. |
 
 Thresholds and windows are keyword parameters of the analyzer functions. `ayin report` shows a
@@ -444,7 +444,7 @@ max) for gap limits of 5, 10 and 30 minutes. It was used to choose the session g
 
 ## 8. Testing and Quality
 
-- **743 automated tests**, linted with ruff, sockets disabled during tests.
+- **754 automated tests**, linted with ruff, sockets disabled during tests.
 - **Ground-truth testing.** A synthetic 12-month dataset contains planted
   patterns, and tests assert that each one is detected and that normal months
   produce no false alarms.

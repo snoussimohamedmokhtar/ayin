@@ -113,7 +113,7 @@ def test_wording_and_numbers():
     (finding,) = run(build(12, sent=20, late=lambda i: 2 if i < 8 else 10))
 
     assert finding.numbers["trend"] == "changed"
-    assert "late-night share of sent up (50% against 10%)" in finding.summary
+    assert "late-night share of sent messages 50% against 10% (up)" in finding.summary
     assert finding.numbers["recent_sent_messages"] == 80
     assert finding.numbers["window"] == "2026-W37..2026-W48"
 
@@ -163,3 +163,25 @@ def test_the_fake_export_is_accounted_for(social_events):
     assert finding.numbers["recent_sent_messages"] + finding.numbers["baseline_sent_messages"] <= (
         truth.dm_sent
     )
+
+
+def test_the_summary_lists_all_three_measures_also_when_steady():
+    (finding,) = run(build(12, sent=20, received=20, late=2, chats=2))
+    summary = finding.summary
+
+    assert finding.numbers["trend"] == "steady"
+    assert "late-night share of sent messages 10% against 10% (steady)" in summary
+    assert "share of messages sent 50% against 50% (steady)" in summary
+    assert "median active chats per week 2 against 2 (steady)" in summary
+
+
+def test_the_summary_shows_values_and_trend_for_each_changed_measure():
+    (finding,) = run(
+        build(
+            12, sent=lambda i: 10 if i < 8 else 20, received=10, chats=lambda i: 2 if i < 8 else 3
+        )
+    )
+
+    assert "share of messages sent 67% against 50% (up)" in finding.summary
+    assert "median active chats per week 3 against 2 (up)" in finding.summary
+    assert "late-night share of sent messages 0% against 0% (steady)" in finding.summary
