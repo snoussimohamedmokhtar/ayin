@@ -60,6 +60,8 @@ def rhythm_drift(
     min_views_per_day: int = 20,
     min_days_per_week: int = 4,
     shift_minutes: int = 60,
+    unstable_minutes: int = 360,
+    early_start_hour: int = 10,
 ) -> list[Finding]:
     """Weekly median start and end of the daily longest quiet gap: last weeks against before."""
     window = stream_window(events, stream, as_of)
@@ -116,8 +118,18 @@ def rhythm_drift(
             return "earlier"
         return "steady"
 
+    def start_counts(weeks: list[date]) -> dict[str, int]:
+        starts = [gap[0] % (24 * 60) for w in weeks for gap in by_week[w]]
+        early = sum(1 for m in starts if m < early_start_hour * 60)
+        return {"start_00_to_10": early, "start_other": len(starts) - early}
+
     start_dir, end_dir = direction(d_start), direction(d_end)
-    drift = "steady" if start_dir == end_dir == "steady" else "shifted"
+    unstable = abs(d_start) >= unstable_minutes or abs(d_end) >= unstable_minutes
+    if unstable:
+        drift = "unstable"
+    else:
+        drift = "steady" if start_dir == end_dir == "steady" else "shifted"
+    counts = {"recent": start_counts(recent), "baseline": start_counts(baseline)}
     recent_set = set(recent)
     sample = [e for e in window.events if e.day - timedelta(days=e.day.weekday()) in recent_set]
     parts = []
@@ -126,6 +138,26 @@ def rhythm_drift(
     if end_dir != "steady":
         parts.append(f"ends {end_dir} ({minutes_text(abs(d_end))})")
     change = "; ".join(parts) if parts else "no shift of an hour or more"
+    both = (
+        f"{clock_text(r_start)}-{clock_text(r_end)} over the last {len(recent)} weeks "
+        f"({week_key(recent[0])}..{week_key(recent[-1])}), against "
+        f"{clock_text(b_start)}-{clock_text(b_end)} over the {len(baseline)} weeks before"
+    )
+    if unstable:
+        r, b = counts["recent"], counts["baseline"]
+        summary = (
+            f"In these weeks the longest quiet gap in {stream} logged moved between night and "
+            f"daytime (not a rhythm change): typical gap {both}. Days whose longest gap started "
+            f"between 00:00 and {early_start_hour:02d}:00 against outside that range: "
+            f"{r['start_00_to_10']} against {r['start_other']} in the last weeks, "
+            f"{b['start_00_to_10']} against {b['start_other']} before. "
+            f"Window {window_text(window.weeks)}."
+        )
+    else:
+        summary = (
+            f"Longest quiet gap in {stream} logged: {change}. Typical gap {both}. "
+            f"Window {window_text(window.weeks)}."
+        )
     return [
         make_finding(
             "social_rhythm_drift",
@@ -147,17 +179,13 @@ def rhythm_drift(
                 "start_shift_minutes": d_start,
                 "end_shift_minutes": d_end,
                 "shift_threshold_minutes": shift_minutes,
+                "unstable_threshold_minutes": unstable_minutes,
+                "days_by_gap_start": counts,
                 "weeks_left_out": len(window.weeks) - len(usable),
                 "start_by_week": {week_key(w): round(weekly(w, 0)) for w in baseline + recent},
                 "end_by_week": {week_key(w): round(weekly(w, 1)) for w in baseline + recent},
             },
-            summary=(
-                f"Longest quiet gap in {stream} logged: {change}. Typical gap "
-                f"{clock_text(r_start)}-{clock_text(r_end)} over the last {len(recent)} weeks "
-                f"({week_key(recent[0])}..{week_key(recent[-1])}), against "
-                f"{clock_text(b_start)}-{clock_text(b_end)} over the {len(baseline)} weeks "
-                f"before. Window {window_text(window.weeks)}."
-            ),
+            summary=summary,
             evidence=sample_evidence(sample),
             assumptions=(
                 "Times are local. The longest quiet gap is the longest stretch with no view "

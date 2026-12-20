@@ -150,14 +150,69 @@ def test_deterministic_and_fingerprint_stable_across_weeks_of_data():
     assert a == b and a[0].fingerprint == b[0].fingerprint
 
 
-def test_the_planted_drift_is_found(social_events):
-    (finding,) = rhythm_drift(social_events, as_of=AS_OF)
+def test_the_planted_drift_is_still_detected(drift_only_social_events):
+    (finding,) = rhythm_drift(drift_only_social_events, as_of=AS_OF)
+    n = finding.numbers
 
-    assert finding.numbers["trend"] == "shifted"
-    assert "later" in (finding.numbers["start_direction"], finding.numbers["end_direction"])
+    assert n["trend"] == "shifted"
+    assert "later" in (n["start_direction"], n["end_direction"])
+    assert 60 <= n["start_shift_minutes"] < 360 and 60 <= n["end_shift_minutes"] < 360
+    assert "not a rhythm change" not in finding.summary
+
+
+def test_the_flip_between_night_and_daytime_is_unstable(social_events):
+    # the planted late-night rise fills the night, so the longest gap moves to the daytime
+    (finding,) = rhythm_drift(social_events, as_of=AS_OF)
+    n = finding.numbers
+
+    assert n["trend"] == "unstable"
+    assert max(abs(n["start_shift_minutes"]), abs(n["end_shift_minutes"])) >= 360
+    assert "moved between night and daytime (not a rhythm change)" in finding.summary
+    assert n["recent_start"] and n["baseline_start"] and n["recent_end"] and n["baseline_end"]
+    counts = n["days_by_gap_start"]
+    assert sum(counts["recent"].values()) == 21 and sum(counts["baseline"].values()) == 55
+    assert counts["recent"]["start_00_to_10"] > 0 and counts["baseline"]["start_other"] > 0
+    assert "7 against 14 in the last weeks, 12 against 43 before" in finding.summary
+    assert "ends later" not in finding.summary and "starts later" not in finding.summary
 
 
 def test_the_plain_export_is_steady(plain_social_events):
     (finding,) = rhythm_drift(plain_social_events, as_of=AS_OF)
 
     assert finding.numbers["trend"] == "steady"
+    assert "days_by_gap_start" in finding.numbers
+
+
+@pytest.mark.parametrize(
+    ("shift", "trend"), [(359, "shifted"), (360, "unstable"), (-360, "unstable"), (-359, "shifted")]
+)
+def test_six_hours_is_the_unstable_boundary(shift, trend):
+    start, end = (1300, 1500)  # room to move 6 hours inside the noon window
+    weeks = [(start, end)] * 9 + [(start + shift, end + shift)] * 3
+    (finding,) = run(build(weeks))
+
+    assert finding.numbers["trend"] == trend
+
+
+def test_unstable_reports_both_medians_and_the_day_counts():
+    # baseline: gap 01:00-09:20 (starts 00:00-10:00); recent: gap 14:00-19:00 (starts outside)
+    weeks = [STEADY] * 9 + [(14 * 60 + 1440 - 1440, 19 * 60)] * 3
+    (finding,) = run(build(weeks))
+    n = finding.numbers
+
+    assert n["trend"] == "unstable"
+    assert n["baseline_start"] == "00:59" and n["recent_start"] == "13:59"
+    assert n["days_by_gap_start"] == {
+        "recent": {"start_00_to_10": 0, "start_other": 21},
+        "baseline": {"start_00_to_10": 56, "start_other": 0},
+    }
+    assert "0 against 21 in the last weeks, 56 against 0 before" in finding.summary
+    assert "00:59-" in finding.summary and "13:59-" in finding.summary
+
+
+def test_a_normal_shift_still_uses_the_sixty_minute_rule():
+    weeks = [STEADY] * 9 + [(STEADY[0] + 90, STEADY[1] + 90)] * 3
+    (finding,) = run(build(weeks))
+
+    assert finding.numbers["trend"] == "shifted" and "starts later (1h30)" in finding.summary
+    assert finding.numbers["unstable_threshold_minutes"] == 360

@@ -128,7 +128,9 @@ def _drift_hours(day: date, plain: bool) -> float:
     return DRIFT_MINUTES_PER_WEEK * ((day - DRIFT_FROM).days // 7 + 1) / 60
 
 
-def _sessions(rng: random.Random, day: date, plain: bool) -> list[Session]:
+def _sessions(
+    rng: random.Random, day: date, plain: bool, late_rise: bool = True
+) -> list[Session]:
     shift = _drift_hours(day, plain)
     normal = (30, 120)
     if not plain and QUIET_WEEK <= day < QUIET_WEEK + timedelta(days=7):
@@ -145,7 +147,7 @@ def _sessions(rng: random.Random, day: date, plain: bool) -> list[Session]:
         (_at(day, rng.uniform(17.0, 22.4) + shift), rng.randint(5, 15), normal)
         for _ in range(rng.randint(2, 3))
     ]
-    chance = 0.85 if day >= LATE_RECENT_FROM and not plain else 0.06
+    chance = 0.85 if day >= LATE_RECENT_FROM and not plain and late_rise else 0.06
     if rng.random() < chance:  # past midnight belongs to this day
         out.append((_at(day, rng.uniform(23.2, 26.5) + shift), rng.randint(5, 15), normal))
     return sorted(out)
@@ -163,6 +165,7 @@ def build_export(
     extra_chat_key: str | None = None,
     extra_layer: bool = True,
     plain: bool = False,
+    late_rise: bool = True,
 ) -> tuple[dict, Truth]:
     """The fake export as a dict, and the planted truth.
 
@@ -171,6 +174,8 @@ def build_export(
     comparison. `extra_chat_key` adds a second conversation under that (marker) key.
     `extra_layer` puts every section under one extra top-level key, like the real export
     (False: no such layer). `plain` plants none of the activity patterns (see the module doc).
+    `late_rise=False` plants all but the rise in late nights, so the shifting quiet gap is not
+    hidden by it.
     """
     rng = random.Random(SEED)
     truth = Truth()
@@ -203,7 +208,7 @@ def build_export(
         ]
         p_rewatch = 0.35 if (not plain and day >= REWATCH_FROM) else 0.03
         todays: list[str] = []
-        for start, n_views, (low, high) in _sessions(rng, day, plain):
+        for start, n_views, (low, high) in _sessions(rng, day, plain, late_rise):
             logins.append(login_record(start))
             moment = start
             first = None

@@ -103,6 +103,19 @@ def plain_social_db(tmp_path_factory) -> sqlite3.Connection:
 
 
 @pytest.fixture(scope="session")
+def drift_only_social_events(tmp_path_factory):
+    """The fake export without the late-night rise, so the quiet-gap drift stays a drift."""
+    out = tmp_path_factory.mktemp("social_drift")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv(DATA_DIR_ENV, str(out))
+        conn = _import_fake_social(out, late_rise=False)
+        try:
+            yield load_social_events(conn)
+        finally:
+            conn.close()
+
+
+@pytest.fixture(scope="session")
 def social_events(social_db):
     return load_social_events(social_db)
 

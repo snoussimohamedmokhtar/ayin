@@ -405,7 +405,7 @@ records logged in the export: the wording is "views logged" and "volume", never 
 |---|---|
 | `social_daily_volume`, `social_quiet_week` | Views logged per day, last 4 weeks vs the 8 before (±20%); weeks under 40% of the median week are listed as low-volume weeks (no cause suggested). |
 | `social_late_night` | Weekly share of views logged 23:00-05:00 (+5 points), and median views logged 00:00-05:00 per night. |
-| `social_rhythm_drift` | The longest quiet gap of each day (searched 12:00 to 12:00), weekly medians of its start and end; a shift of 60 minutes or more is flagged. Not sleep. |
+| `social_rhythm_drift` | The longest quiet gap of each day (searched 12:00 to 12:00), weekly medians of its start and end; a shift of 60 minutes or more is flagged. A shift of 6 hours or more is not called a drift: it is reported as `unstable` (the gap moved between night and daytime), with both medians and counts of days whose gap started 00:00-10:00 vs outside. Not sleep. |
 | `social_rewatch` | Share of views whose link hash was seen in the previous 28 days (+5 points). Needs a full look-back. |
 | `social_sessions`, `social_long_session` | Estimated sessions (gap limit 10 min; minutes = last - first + 1) per week and long sessions (120+ estimated minutes) per week, with the 3 longest. Marked robust only when a 5-minute gap gives the same direction. |
 | `social_checking_frequency` | Login events (likely app opens) per week, plus a diagnostic: the share of view sessions starting within 5 minutes after a login, against a chance level from session starts moved 3 hours earlier and later (30 sessions minimum). |
@@ -444,7 +444,7 @@ max) for gap limits of 5, 10 and 30 minutes. It was used to choose the session g
 
 ## 8. Testing and Quality
 
-- **736 automated tests**, linted with ruff, sockets disabled during tests.
+- **743 automated tests**, linted with ruff, sockets disabled during tests.
 - **Ground-truth testing.** A synthetic 12-month dataset contains planted
   patterns, and tests assert that each one is detected and that normal months
   produce no false alarms.
