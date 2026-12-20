@@ -16,6 +16,7 @@ from ayin.analysis.checkin.features import daily_features, has_view_day
 from ayin.analysis.data import UNCATEGORIZED, load_transactions
 from ayin.analysis.pipeline import (
     analyze,
+    checkins_as_of,
     coverage,
     social_events_as_of,
     system_events_as_of,
@@ -88,6 +89,8 @@ INSIGHT_TYPES = (
     "social_checking_frequency",
     "social_dm_rhythm",
     "social_network_growth",
+    "checkin_association",
+    "checkin_summary",
     "insufficient_data",
 )
 DEFAULT_STATUSES = ("new", "accepted")  # dismissed insights are hidden unless asked for
@@ -202,6 +205,7 @@ def cmd_analyze(args: argparse.Namespace) -> int:
     txns = load_transactions(conn)
     system_events = load_system_events(conn)
     social_events = load_social_events(conn)
+    checkins = load_checkins(conn)
     if not txns and not system_events and not social_events:
         raise CliError(
             "No data yet. Run `ayin import`, `ayin winlog import` or `ayin social import` first."
@@ -212,11 +216,16 @@ def cmd_analyze(args: argparse.Namespace) -> int:
     visible = transactions_as_of(txns, as_of)
     visible_events = system_events_as_of(system_events, as_of)
     visible_social = social_events_as_of(social_events, as_of)
+    visible_checkins = checkins_as_of(checkins, as_of)
     if not visible and not visible_events and not visible_social:
         raise CliError(f"No data on or before {as_of.isoformat()}.")
 
     findings = analyze(
-        visible, as_of=as_of, system_events=visible_events, social_events=visible_social
+        visible,
+        as_of=as_of,
+        system_events=visible_events,
+        social_events=visible_social,
+        checkins=visible_checkins,
     )
     result = save_run(
         conn,
@@ -226,6 +235,7 @@ def cmd_analyze(args: argparse.Namespace) -> int:
         now=_now(),
         system_events=visible_events,
         social_events=visible_social,
+        checkins=visible_checkins,
     )
     days = [item.day for item in [*visible, *visible_events, *visible_social]]
     print(
@@ -233,7 +243,7 @@ def cmd_analyze(args: argparse.Namespace) -> int:
         f"{len(findings)} findings ({result.new} new, {result.updated} updated, "
         f"{result.unchanged} unchanged)."
     )
-    sources = coverage(visible, visible_events, visible_social, as_of=as_of)
+    sources = coverage(visible, visible_events, visible_social, visible_checkins, as_of=as_of)
     if len(sources) > 1 or any(src.as_of != as_of for src in sources):
         for src in sources:
             print(

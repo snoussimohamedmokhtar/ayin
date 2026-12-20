@@ -13,6 +13,7 @@ from datetime import date
 
 from ayin.analysis.anomalies import detect_anomalies
 from ayin.analysis.cashflow import project_cashflow
+from ayin.analysis.checkin import checkin_associations
 from ayin.analysis.data import Txn
 from ayin.analysis.findings import Finding
 from ayin.analysis.recurring import detect_recurring
@@ -25,6 +26,7 @@ from ayin.analysis.system.late_night import late_night
 from ayin.analysis.system.rhythm import rhythm_drift
 from ayin.analysis.system.sessions import system_usage, usage_gaps
 from ayin.analysis.system.shutdowns import unexpected_shutdowns
+from ayin.checkins import Checkin
 
 BANK = "bank"
 SYSTEM = "system"
@@ -53,10 +55,15 @@ def social_events_as_of(events: list[SocialEvent], as_of: date) -> list[SocialEv
     return [e for e in events if e.day <= as_of]
 
 
+def checkins_as_of(checkins: list[Checkin], as_of: date) -> list[Checkin]:
+    return [c for c in checkins if c.day <= as_of]
+
+
 def coverage(
     txns: list[Txn],
     system_events: list[SysEvent],
     social_events: list[SocialEvent] = (),
+    checkins: list[Checkin] = (),
     *,
     as_of: date,
 ) -> list[SourceCoverage]:
@@ -69,10 +76,9 @@ def coverage(
         *transactions_as_of(txns, as_of),
         *system_events_as_of(system_events, as_of),
         *social_events_as_of(list(social_events), as_of),
+        *checkins_as_of(list(checkins), as_of),
     ]:
-        days_by_source.setdefault(getattr(item, "coverage_name", item.source), []).append(
-            item.day
-        )
+        days_by_source.setdefault(getattr(item, "coverage_name", item.source), []).append(item.day)
     return [
         SourceCoverage(name, min(days), max(days), len(days), min(as_of, max(days)))
         for name, days in sorted(days_by_source.items())
@@ -85,6 +91,7 @@ def analyze(
     as_of: date,
     system_events: list[SysEvent] = (),
     social_events: list[SocialEvent] = (),
+    checkins: list[Checkin] = (),
 ) -> list[Finding]:
     """All findings, in a fixed analyzer order. Data after `as_of` is ignored."""
     findings: list[Finding] = []
@@ -111,4 +118,7 @@ def analyze(
     social = social_events_as_of(list(social_events), as_of)
     if social:
         findings += analyze_social(social, as_of=as_of)  # each stream uses its own as-of
+    visible_checkins = checkins_as_of(list(checkins), as_of)
+    if visible_checkins:
+        findings += checkin_associations(social, visible_checkins, as_of=as_of)
     return findings

@@ -18,7 +18,7 @@ from ayin.analysis.findings import FINGERPRINT_VERSION, Finding
 from ayin.analysis.pipeline import coverage
 from ayin.analysis.social.data import SocialEvent
 from ayin.analysis.system.data import SysEvent
-from ayin.checkins import valid_score
+from ayin.checkins import Checkin, valid_score
 
 STATUSES = ("new", "accepted", "dismissed")
 MIN_PREFIX = 6
@@ -94,6 +94,7 @@ def save_run(
     now: datetime,
     system_events: Sequence[SysEvent] = (),
     social_events: Sequence[SocialEvent] = (),
+    checkins: Sequence[Checkin] = (),
 ) -> SaveResult:
     """Record one analysis run and upsert its findings by fingerprint (one transaction).
 
@@ -101,13 +102,17 @@ def save_run(
     is how event ids in the evidence become (source, dedup_key) pairs.
     """
     findings = list(findings)
-    by_event_id = {item.event_id: item for item in [*txns, *system_events, *social_events]}
+    by_event_id = {
+        item.event_id: item for item in [*txns, *system_events, *social_events, *checkins]
+    }
     stamp = _timestamp(now)
     counts = {"new": 0, "updated": 0, "unchanged": 0}
 
     with conn:
         # Only data up to as_of counts, whatever the caller passed in.
-        sources = coverage(txns, list(system_events), list(social_events), as_of=as_of)
+        sources = coverage(
+            txns, list(system_events), list(social_events), list(checkins), as_of=as_of
+        )
         run_id = conn.execute(
             "INSERT INTO analysis_runs (as_of, ran_at, data_start, data_end, txn_count,"
             " finding_count) VALUES (?, ?, ?, ?, ?, ?)",
