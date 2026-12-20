@@ -61,7 +61,10 @@ def test_planted_directions_and_strength(planted):
 
     assert by_key[("views_logged", "mood", 0)].numbers["rho"] > 0.7
     assert by_key[("late_night_share", "energy", 1)].numbers["rho"] < -0.7
-    assert "goes with lower energy" in by_key[("late_night_share", "energy", 1)].summary
+    assert (
+        "energy tends to be lower when the late-night share of views logged is higher"
+        in by_key[("late_night_share", "energy", 1)].summary
+    )
     for f in by_key.values():
         assert f.numbers["tested_pairs"] == 20 and f.numbers["p_value"] <= f.numbers["p_limit"]
 

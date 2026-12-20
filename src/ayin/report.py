@@ -14,6 +14,8 @@ from datetime import date
 from ayin.analysis.money import format_minor
 from ayin.analysis.periods import month_key, month_period
 from ayin.analysis.timeline import minutes_text
+from ayin.checkins import SOURCE as CHECKIN_SOURCE
+from ayin.checkins import count_checkins
 from ayin.connectors.winlog_json import SOURCE as WINLOG_SOURCE
 from ayin.insights.store import Insight, latest_run, list_insights, run_sources
 
@@ -62,15 +64,18 @@ def render_report(conn: sqlite3.Connection, month: str | None = None) -> str:
     has_winlog = any(source["source"] == WINLOG_SOURCE for source in sources)
     # Runs saved before per-source tracking existed had bank data only.
     has_social = any(source["source"].startswith(SOCIAL_PREFIX) for source in sources)
+    has_checkins = any(source["source"] == CHECKIN_SOURCE for source in sources)
     has_bank = not sources or any(
-        source["source"] != WINLOG_SOURCE and not source["source"].startswith(SOCIAL_PREFIX)
+        source["source"] != WINLOG_SOURCE
+        and source["source"] != CHECKIN_SOURCE
+        and not source["source"].startswith(SOCIAL_PREFIX)
         for source in sources
     )
     lines = [
         f"AYIN MONTHLY REPORT  {month}",
         f"Data {run['data_start']}..{run['data_end']}, analysed as of {run['as_of']}",
     ]
-    if has_winlog or has_social:
+    if has_winlog or has_social or has_checkins:
         lines.append("Sources:")
         lines += [
             f"  {src['source']} {src['data_start']}..{src['data_end']} "
@@ -84,6 +89,8 @@ def render_report(conn: sqlite3.Connection, month: str | None = None) -> str:
         lines += _system_activity(month, insights)
     if has_social:
         lines += _social_activity(month, insights)
+    if has_checkins:
+        lines += _checkins(month, insights, count_checkins(conn), _checkins_in(conn, month))
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
@@ -323,4 +330,34 @@ def _social_activity(month: str, insights: list[Insight]) -> list[str]:
             f"{'are' if len(earlier) > 1 else 'is'} still new: {REVIEW_HINT}"
         )
     lines.append("  (Counts of records logged in the export; no durations, not time watched.)")
+    return [*lines, ""]
+
+
+def _checkins_in(conn: sqlite3.Connection, month: str) -> int:
+    return conn.execute(
+        "SELECT COUNT(*) FROM checkins WHERE substr(date, 1, 7) = ?", (month,)
+    ).fetchone()[0]
+
+
+def _checkins(month: str, insights: list[Insight], total: int, in_month: int) -> list[str]:
+    """Check-in section: how many, and the associations that passed. Never the scores."""
+    lines = ["CHECK-INS", f"  {total} check-ins on file, {in_month} of them in {month}."]
+    summary = [i for i in insights if i.type == "checkin_summary"]
+    found = sorted(
+        (i for i in insights if i.type == "checkin_association"),
+        key=lambda i: (i.numbers["outcome"], i.numbers["lag_days"], i.numbers["feature"]),
+    )
+    waiting = [
+        i
+        for i in insights
+        if i.type == "insufficient_data" and i.numbers["analysis"] == "checkin_associations"
+    ]
+    for insight in [*summary, *found, *waiting]:
+        lines += _wrapped(f"{insight.summary} {_tag(insight)}")
+    for insight in [*summary, *found]:
+        lines += _note(insight)
+    lines += _wrapped(
+        "(Associations between daily social features and check-ins, not causes. "
+        "Mood and energy values are not shown.)"
+    )
     return [*lines, ""]

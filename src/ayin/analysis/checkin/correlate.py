@@ -156,10 +156,10 @@ def _association(pair, rho, p, *, tested, limit, by_day, min_rho) -> Finding:
     outcome_days = [by_day[d + timedelta(days=pair.lag)] for d in pair.days]
     summary = (
         f"{pair.outcome.capitalize()} {_when(pair.lag)} is associated with "
-        f"{LABELS[pair.feature]}: higher {LABELS[pair.feature]} goes with {direction} "
-        f"{pair.outcome} (rho {rho:+.2f} over {pair.n_days} paired days in {len(pair.weeks)} "
-        f"complete weeks; permutation p = {p:.4f}, limit {limit:.4f} across {tested} pairs "
-        "tested). An association, not a cause."
+        f"{LABELS[pair.feature]}: {pair.outcome} tends to be {direction} when "
+        f"{LABELS[pair.feature]} is higher (rho {rho:+.2f} over {pair.n_days} paired days in "
+        f"{len(pair.weeks)} complete weeks; permutation p = {p:.4f}, limit {limit:.4f} across "
+        f"{tested} pairs tested). An association, not a cause."
     )
     if slow:
         summary += (

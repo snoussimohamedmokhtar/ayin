@@ -243,10 +243,11 @@ insight ID that can be passed to `accept` or `dismiss`.
 | `inspect FILE [--hide-keys]` | Structure of a JSON/JSONL/ZIP export: paths, types, counts, shape hints. Never prints values. |
 | `social import FILE [--platform NAME]` | Import a social-media export (.json or .zip) with keyed hashes; reports time-zone calibration. |
 | `social stats` | Per stream: records, span, active days, hour histogram, sent/received. No values. |
-| `analyze [--as-of DATE]` | Run all analyzers (bank and system) and save insights. |
+| `checkin [--mood 1-5] [--energy 1-5] [--date DATE]` | Record a daily check-in (asks for what is missing); prints only progress. |
+| `analyze [--as-of DATE]` | Run all analyzers (bank, system, social, check-ins) and save insights. |
 | `report [--month YYYY-MM]` | Print the monthly report. |
 | `insights list / accept / dismiss` | Review insights (git-style ID prefixes). |
-| `insights export / import FILE` | Back up review decisions. |
+| `insights export / import FILE` | Back up review decisions and check-ins (never inside the repo). |
 
 `--as-of` defaults to the latest day of data in any source, not today's date, so
 an export that ends before the day it was made does not generate false "missed
@@ -419,6 +420,41 @@ SOCIAL ACTIVITY section: low-volume weeks of the month, then each trend as of th
 seconds between consecutive records, and session counts with estimated minutes (median, p90,
 max) for gap limits of 5, 10 and 30 minutes. It was used to choose the session gap.
 
+### 6.10 Daily check-ins and associations
+
+`ayin checkin` records mood and energy, each 1-5, one row per date; no free text. Pass
+`--mood` and `--energy`, or answer two questions; `--date` fixes a missed day. A check-in made
+before 05:00 counts for the previous date (the same 05:00 day boundary as the features), and
+entering a date again updates it. The command prints only
+`Saved check-in for DATE (N check-ins, M of 42 paired days)`: values never appear in output,
+errors or logs, and the prompt does not repeat an answer, right or wrong. The values are the
+user's own, so `insights export` (which now includes the check-ins, format 2; format 1 files
+still import) refuses to write inside the source repo. The evidence of a check-in finding is
+the check-in date.
+
+`ayin analyze` compares five daily features from the social data (views logged, late-night
+share of views, estimated session minutes, start of the longest quiet gap, messages sent
+late at night) with mood and energy, on the same day and the next day: up to 20 pairs. Days run
+from 05:00 to 05:00; a day with no data, or only partly inside an export, is missing, not zero.
+
+- **Method.** Spearman rank correlation over days in complete Monday-to-Sunday weeks, with a
+  block permutation test that shuffles whole weeks of one series against the other (all
+  orderings up to 7 weeks, 9,999 random ones beyond), so a weekday pattern shared by both
+  series is not an association. A pair is reported only if |rho| is at least 0.3 and its
+  p-value is within 0.05 divided by the number of pairs tested (Bonferroni). Each pair needs at
+  least 21 days.
+- **When a result is possible.** With B weeks the smallest p-value is 1/B!, so the first
+  result is possible with 6 complete weeks (42 paired days); before that the finding is
+  `insufficient_data` with counts.
+- **Findings.** `checkin_association` per passing pair, and a `checkin_summary` stating how
+  many pairs were tested and how many passed (also when none did). Every finding shows the
+  number of tested pairs. The wording is "associated with", never "causes"; a note appears
+  when the association is much weaker within weeks (a slow shift may explain it).
+- **Report.** The CHECK-INS section shows counts and findings, never mood or energy values.
+- **Limits.** Associations between two things that both drift slowly can look real; the
+  within-weeks note is the check for that. On fake data with independent check-ins the
+  false-positive rate across the whole set of pairs stays near 5%, as designed.
+
 ---
 
 ## 7. Privacy and Security Model
@@ -444,7 +480,7 @@ max) for gap limits of 5, 10 and 30 minutes. It was used to choose the session g
 
 ## 8. Testing and Quality
 
-- **754 automated tests**, linted with ruff, sockets disabled during tests.
+- **872 automated tests**, linted with ruff, sockets disabled during tests.
 - **Ground-truth testing.** A synthetic 12-month dataset contains planted
   patterns, and tests assert that each one is detected and that normal months
   produce no false alarms.

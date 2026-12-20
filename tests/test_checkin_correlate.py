@@ -143,7 +143,10 @@ def test_negative_association_reads_lower():
         if (f.numbers["feature"], f.numbers["outcome"]) == ("views_logged", "mood")
     )
 
-    assert f.numbers["rho"] < -0.8 and "goes with lower mood" in f.summary
+    assert (
+        f.numbers["rho"] < -0.8
+        and "mood tends to be lower when views logged is higher" in f.summary
+    )
 
 
 def test_a_weekday_pattern_shared_by_both_is_not_an_association():
