@@ -397,6 +397,13 @@ def cmd_social_import(args: argparse.Namespace) -> int:
 
 def cmd_social_stats(args: argparse.Namespace) -> int:
     conn = _open_database()
+    if args.gaps:
+        try:
+            gaps = social_stats.collect_gaps(conn, args.stream, args.platform)
+            print(social_stats.render_gaps(gaps))
+        finally:
+            conn.close()
+        return 0
     try:
         stats = social_stats.collect(conn, args.platform)
     finally:
@@ -564,6 +571,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_social_import)
     p = ssub.add_parser("stats", help="per stream: counts, span, active days, hours (no values)")
     p.add_argument("--platform", default=None)
+    p.add_argument(
+        "--gaps",
+        action="store_true",
+        help="instead: gaps between consecutive records and session sizes (numbers only)",
+    )
+    p.add_argument("--stream", default="views", help="stream for --gaps (default: views)")
     p.set_defaults(func=cmd_social_stats)
 
     p = sub.add_parser("link", help="link transactions to merchants using the rules")
