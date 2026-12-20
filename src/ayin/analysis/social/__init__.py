@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date
 
 from ayin.analysis.findings import Finding
+from ayin.analysis.social.checking import checking_frequency
 from ayin.analysis.social.data import SocialEvent
 from ayin.analysis.social.dm import dm_rhythm
 from ayin.analysis.social.late_night import late_night
@@ -24,5 +25,6 @@ def analyze_social(events: list[SocialEvent], *, as_of: date) -> list[Finding]:
         *rewatch(events, as_of=as_of),
         *dm_rhythm(events, as_of=as_of),
         *sessions(events, as_of=as_of),
+        *checking_frequency(events, as_of=as_of),
         *network_growth(events, as_of=as_of),
     ]
