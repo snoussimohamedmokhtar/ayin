@@ -426,7 +426,7 @@ max) for gap limits of 5, 10 and 30 minutes. It was used to choose the session g
 `--mood` and `--energy`, or answer two questions; `--date` fixes a missed day. A check-in made
 before 05:00 counts for the previous date (the same 05:00 day boundary as the features), and
 entering a date again updates it. The command prints only
-`Saved check-in for DATE (N check-ins, M of 42 paired days)`: values never appear in output,
+`Saved check-in for DATE: N check-ins, M paired days (42 needed)`: values never appear in output,
 errors or logs, and the prompt does not repeat an answer, right or wrong. The values are the
 user's own, so `insights export` (which now includes the check-ins, format 2; format 1 files
 still import) refuses to write inside the source repo. The evidence of a check-in finding is
@@ -480,7 +480,7 @@ from 05:00 to 05:00; a day with no data, or only partly inside an export, is mis
 
 ## 8. Testing and Quality
 
-- **872 automated tests**, linted with ruff, sockets disabled during tests.
+- **877 automated tests**, linted with ruff, sockets disabled during tests.
 - **Ground-truth testing.** A synthetic 12-month dataset contains planted
   patterns, and tests assert that each one is detected and that normal months
   produce no false alarms.

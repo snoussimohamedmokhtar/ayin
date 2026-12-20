@@ -274,6 +274,13 @@ def _ask_score(label: str) -> int:
     raise CliError("No valid answer was given; nothing was saved.", EXIT_USAGE)
 
 
+def _paired_days_text(paired: int) -> str:
+    """Progress towards the first possible result; the target is dropped once reached."""
+    if paired < PAIRED_DAYS_NEEDED:
+        return f"{paired} paired days ({PAIRED_DAYS_NEEDED} needed)"
+    return f"{paired} paired days"
+
+
 def cmd_checkin(args: argparse.Namespace) -> int:
     conn = _open_database()
     now = _now()
@@ -295,8 +302,8 @@ def cmd_checkin(args: argparse.Namespace) -> int:
     features = daily_features(load_social_events(conn))
     paired = sum(1 for c in load_checkins(conn) if has_view_day(features, c.day))
     print(
-        f"Saved check-in for {day.isoformat()} ({count_checkins(conn)} check-ins, "
-        f"{paired} of {PAIRED_DAYS_NEEDED} paired days)"
+        f"Saved check-in for {day.isoformat()}: {count_checkins(conn)} check-ins, "
+        f"{_paired_days_text(paired)}"
     )
     return 0
 

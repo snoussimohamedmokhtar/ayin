@@ -144,7 +144,7 @@ def test_export_and_import_through_the_cli(tmp_path, ayin, data_dir):
     out = ok(ayin("insights", "import", backup))
 
     assert "Check-ins: 1 added or updated, 1 unchanged." in out
-    assert "Saved check-in for 2026-11-03 (2 check-ins" in ok(
+    assert "Saved check-in for 2026-11-03: 2 check-ins" in ok(
         ayin("checkin", "--mood", "4", "--energy", "2", "--date", "2026-11-03")
     )
 

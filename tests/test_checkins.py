@@ -13,6 +13,7 @@ from ayin.checkins import (
     load_checkins,
     save_checkin,
 )
+from ayin.cli import _paired_days_text
 from ayin.db import get_connection
 
 NOW = datetime(2026, 11, 20, 21, 30)
@@ -79,7 +80,7 @@ def configured(data_dir):
 def test_flags_save_and_print_only_progress(configured, ayin):
     out = ok(ayin("checkin", "--mood", "4", "--energy", "2", "--date", "2026-11-03"))
 
-    assert out == "Saved check-in for 2026-11-03 (1 check-ins, 0 of 42 paired days)\n"
+    assert out == "Saved check-in for 2026-11-03: 1 check-ins, 0 paired days (42 needed)\n"
 
 
 def test_the_same_date_again_updates_and_the_count_stays(configured, ayin):
@@ -87,7 +88,7 @@ def test_the_same_date_again_updates_and_the_count_stays(configured, ayin):
     out = ok(ayin("checkin", "--mood", "1", "--energy", "1", "--date", "2026-11-03"))
     other = ok(ayin("checkin", "--mood", "5", "--energy", "5", "--date", "2026-11-02"))
 
-    assert "(1 check-ins" in out and "(2 check-ins" in other
+    assert ": 1 check-ins" in out and ": 2 check-ins" in other
 
 
 def test_paired_days_count_check_ins_on_days_with_social_data(configured, ayin):
@@ -96,7 +97,30 @@ def test_paired_days_count_check_ins_on_days_with_social_data(configured, ayin):
     ok(ayin("checkin", "--mood", "3", "--energy", "3", "--date", "2026-10-03"))
     out = ok(ayin("checkin", "--mood", "3", "--energy", "3", "--date", "2025-01-01"))
 
-    assert out.endswith("(3 check-ins, 2 of 42 paired days)\n")
+    assert out.endswith(": 3 check-ins, 2 paired days (42 needed)\n")
+
+
+@pytest.mark.parametrize(
+    ("paired", "text"),
+    [
+        (0, "0 paired days (42 needed)"),
+        (41, "41 paired days (42 needed)"),
+        (42, "42 paired days"),
+        (84, "84 paired days"),
+    ],
+)
+def test_the_target_is_shown_only_until_it_is_reached(paired, text):
+    assert _paired_days_text(paired) == text
+
+
+def test_the_command_drops_the_target_once_enough_days_are_paired(configured, ayin, monkeypatch):
+    ok(ayin("social", "import", JSON_SAMPLE))
+    monkeypatch.setattr("ayin.cli.PAIRED_DAYS_NEEDED", 2)
+    first = ok(ayin("checkin", "--mood", "3", "--energy", "3", "--date", "2026-10-02"))
+    second = ok(ayin("checkin", "--mood", "3", "--energy", "3", "--date", "2026-10-03"))
+
+    assert first.endswith(": 1 check-ins, 1 paired days (2 needed)\n")
+    assert second.endswith(": 2 check-ins, 2 paired days\n")
 
 
 def test_questions_are_asked_for_what_is_missing(configured, ayin, monkeypatch):
@@ -106,7 +130,7 @@ def test_questions_are_asked_for_what_is_missing(configured, ayin, monkeypatch):
     code, out, _err = ayin("checkin", "--date", "2026-11-03")
 
     assert code == 0 and "Check-in for 2026-11-03" in out
-    assert "Saved check-in for 2026-11-03 (1 check-ins" in out
+    assert "Saved check-in for 2026-11-03: 1 check-ins" in out
     (row,) = load_checkins(get_connection(str(configured / "ayin.db")))
     assert (row.mood, row.energy) == (4, 5)
 
