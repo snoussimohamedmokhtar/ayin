@@ -12,6 +12,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from ayin import config
+from ayin.analysis.checkin.features import daily_features, has_view_day
 from ayin.analysis.data import UNCATEGORIZED, load_transactions
 from ayin.analysis.pipeline import (
     analyze,
@@ -22,6 +23,15 @@ from ayin.analysis.pipeline import (
 )
 from ayin.analysis.social.data import load_social_events
 from ayin.analysis.system.data import load_system_events
+from ayin.checkins import (
+    HIGH,
+    LOW,
+    CheckinError,
+    count_checkins,
+    effective_date,
+    load_checkins,
+    save_checkin,
+)
 from ayin.connectors.csv_bank import import_csv
 from ayin.connectors.profiles import ProfileError, available_profiles
 from ayin.connectors.winlog_json import SOURCE as WINLOG_SOURCE
@@ -235,6 +245,49 @@ def cmd_analyze(args: argparse.Namespace) -> int:
     unlinked = sum(1 for t in visible if t.category == UNCATEGORIZED)
     if unlinked:
         print(f"{unlinked} transactions have no merchant: run `ayin link`, then `ayin unmatched`.")
+    return 0
+
+
+PAIRED_DAYS_NEEDED = 42  # the first result is possible after 6 complete weeks
+
+
+def _ask_score(label: str) -> int:
+    """Prompt for a 1-5 answer. The answer is never repeated back, even when it is wrong."""
+    for _ in range(3):
+        try:
+            answer = input(f"{label} ({LOW}-{HIGH}): ").strip()
+        except EOFError:
+            break
+        if answer.isdigit() and LOW <= int(answer) <= HIGH:
+            return int(answer)
+        print(f"Please answer with a whole number from {LOW} to {HIGH}.", file=sys.stderr)
+    raise CliError("No valid answer was given; nothing was saved.", EXIT_USAGE)
+
+
+def cmd_checkin(args: argparse.Namespace) -> int:
+    conn = _open_database()
+    now = _now()
+    today = effective_date(now)
+    day = args.date or today
+    if day > today:
+        raise CliError("A check-in cannot be dated in the future.", EXIT_USAGE)
+    mood, energy = args.mood, args.energy
+    if mood is None or energy is None:
+        print(f"Check-in for {day.isoformat()} (use --date to choose another day).")
+        if mood is None:
+            mood = _ask_score("Mood: 1 very low .. 5 very good")
+        if energy is None:
+            energy = _ask_score("Energy: 1 very low .. 5 very high")
+    try:
+        save_checkin(conn, day, mood, energy, now=now)
+    except CheckinError as exc:
+        raise CliError(str(exc), EXIT_USAGE) from None
+    features = daily_features(load_social_events(conn))
+    paired = sum(1 for c in load_checkins(conn) if has_view_day(features, c.day))
+    print(
+        f"Saved check-in for {day.isoformat()} ({count_checkins(conn)} check-ins, "
+        f"{paired} of {PAIRED_DAYS_NEEDED} paired days)"
+    )
     return 0
 
 
@@ -518,6 +571,20 @@ def _iso_date(text: str) -> date:
         raise argparse.ArgumentTypeError(f"expected YYYY-MM-DD, got {text!r}") from None
 
 
+def _score(text: str) -> int:
+    """A 1-5 option value. The message never quotes what was typed."""
+    if text.isdigit() and LOW <= int(text) <= HIGH:
+        return int(text)
+    raise argparse.ArgumentTypeError(f"must be a whole number from {LOW} to {HIGH}")
+
+
+def _checkin_date(text: str) -> date:
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError("expected a date as YYYY-MM-DD") from None
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ayin",
@@ -589,6 +656,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--stream", default="views", help="stream for --gaps (default: views)")
     p.set_defaults(func=cmd_social_stats)
 
+    p = sub.add_parser(
+        "checkin",
+        help="record today's mood and energy (1-5); asks for what you do not pass",
+    )
+    p.add_argument("--mood", type=_score, default=None, metavar="1-5")
+    p.add_argument("--energy", type=_score, default=None, metavar="1-5")
+    p.add_argument(
+        "--date",
+        type=_checkin_date,
+        default=None,
+        metavar="YYYY-MM-DD",
+        help="for a missed day (default: today; before 05:00 still counts for yesterday)",
+    )
+    p.set_defaults(func=cmd_checkin)
+
     p = sub.add_parser("link", help="link transactions to merchants using the rules")
     p.set_defaults(func=cmd_link)
 
@@ -646,7 +728,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             pass
     parser = build_parser()
     try:
-        args = parser.parse_args(argv)
+        args, extra = parser.parse_known_args(argv)
+        if extra:
+            # A check-in is private: never repeat stray words back.
+            shown = "(not shown)" if args.command == "checkin" else ": " + " ".join(extra)
+            parser.error(f"unrecognized arguments {shown}".replace(" :", ":"))
     except SystemExit as exc:  # argparse already printed its message
         return exc.code if isinstance(exc.code, int) else EXIT_USAGE
     try:

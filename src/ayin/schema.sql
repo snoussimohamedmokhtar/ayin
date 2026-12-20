@@ -175,3 +175,12 @@ CREATE TABLE IF NOT EXISTS app_meta (
     name  TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+
+-- Daily check-ins: mood and energy, 1-5, one row per date (local calendar date, with the
+-- day starting at 05:00). No free text, by design.
+CREATE TABLE IF NOT EXISTS checkins (
+    date        TEXT    PRIMARY KEY,
+    mood        INTEGER NOT NULL CHECK (mood BETWEEN 1 AND 5),
+    energy      INTEGER NOT NULL CHECK (energy BETWEEN 1 AND 5),
+    created_at  TEXT    NOT NULL
+);
