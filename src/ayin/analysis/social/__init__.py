@@ -7,6 +7,7 @@ from datetime import date
 from ayin.analysis.findings import Finding
 from ayin.analysis.social.data import SocialEvent
 from ayin.analysis.social.late_night import late_night
+from ayin.analysis.social.rewatch import rewatch
 from ayin.analysis.social.rhythm import rhythm_drift
 from ayin.analysis.social.volume import daily_volume
 
@@ -17,4 +18,5 @@ def analyze_social(events: list[SocialEvent], *, as_of: date) -> list[Finding]:
         *daily_volume(events, as_of=as_of),
         *late_night(events, as_of=as_of),
         *rhythm_drift(events, as_of=as_of),
+        *rewatch(events, as_of=as_of),
     ]
