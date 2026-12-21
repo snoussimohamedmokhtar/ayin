@@ -517,6 +517,16 @@ and how many records had no recognisable date. Ambiguous zone abbreviations (IST
 AST) are flagged. CSV files report BOM and rows shorter or longer than the header.
 Maps and Gmail activity are inspected for structure only and stay out of every connector.
 
+For each HTML item it also prints a histogram of the action label (the first text of the first
+content cell) and, for items that mix products, of the product named in the caption cell. Both
+come from fixed English/French/Arabic tables and print in English; anything else prints as
+`<label N>` or `<product N>` with its count (top 30). It reports how many records have exactly
+one, several or no date-shaped text in the first content cell, proposes the timestamp rule (the
+last date-shaped text with a time in that cell, chosen by shape; caption dates ignored), and
+prints a 24-hour histogram, the active days and the first and last day (the only ISO dates the
+guard lets through) per item and per product. Zones convert as in the zone policy; the local
+offset comes from `--local-offset +HH:MM` or `settings.toml`, else hours print as written.
+
 Proposal for the Takeout connector: explicit offsets and unambiguous abbreviations convert to
 UTC exactly; ambiguous abbreviations are skipped and counted unless set in `settings.toml`;
 dates without a zone use `local_offset`, reported as a guess; unknown shapes are skipped and
@@ -549,7 +559,7 @@ photos and videos are counted, never opened.
 
 ## 8. Testing and Quality
 
-- **1124 automated tests**, linted with ruff, sockets disabled during tests.
+- **1193 automated tests**, linted with ruff, sockets disabled during tests.
 - **Ground-truth testing.** A synthetic 12-month dataset contains planted
   patterns, and tests assert that each one is detected and that normal months
   produce no false alarms.
