@@ -11,7 +11,7 @@ from collections.abc import Callable, Sequence
 from datetime import date, datetime
 from pathlib import Path
 
-from ayin import config
+from ayin import accounts, config
 from ayin.analysis.checkin.features import daily_features, has_view_day
 from ayin.analysis.data import UNCATEGORIZED, load_transactions
 from ayin.analysis.pipeline import (
@@ -33,8 +33,9 @@ from ayin.checkins import (
     load_checkins,
     save_checkin,
 )
-from ayin.connectors.csv_bank import import_csv
+from ayin.connectors.csv_bank import BANK_PLATFORM, import_csv
 from ayin.connectors.profiles import ProfileError, available_profiles
+from ayin.connectors.winlog_json import PLATFORM as WINLOG_PLATFORM
 from ayin.connectors.winlog_json import SOURCE as WINLOG_SOURCE
 from ayin.connectors.winlog_json import WinlogFileError, import_winlog
 from ayin.connectors.winlog_link import apply_winlog_mapping
@@ -52,6 +53,7 @@ from ayin.insights.store import (
 from ayin.inspector import DEFAULT_MAX_ENTRIES, DEFAULT_MAX_MB, InspectError, inspect_file
 from ayin.merchants.linker import link_entities, list_unmatched
 from ayin.merchants.rules import RuleMatcher, RulesError
+from ayin.migrations import SCHEMA_VERSION, MigrationError
 from ayin.report import ReportError, render_report
 from ayin.social import stats as social_stats
 from ayin.social.connector import SocialImportError, import_social, summarize_errors
@@ -118,8 +120,28 @@ def _open_database() -> sqlite3.Connection:
     except config.ConfigError as exc:
         raise CliError(str(exc), EXIT_USAGE) from None
     conn = get_connection(str(directory / config.DATABASE_FILE))
-    init_schema(conn)
+    try:
+        backup = init_schema(conn)
+    except MigrationError as exc:
+        conn.close()
+        raise CliError(f"Database upgrade failed: {exc}") from None
+    if backup is not None:
+        print(
+            f"Database upgraded to schema version {SCHEMA_VERSION} (accounts). "
+            f"A backup was saved as {backup.name}.",
+            file=sys.stderr,
+        )
     return conn
+
+
+def _account_for(conn: sqlite3.Connection, platform: str, label: str | None) -> int:
+    """The account id for an import of sources without an identity (bank, Windows logs)."""
+    try:
+        account_id = accounts.account_id_for(conn, platform, label)
+    except accounts.AccountError as exc:
+        raise CliError(str(exc), EXIT_USAGE) from None
+    conn.commit()
+    return account_id
 
 
 # --- commands ---------------------------------------------------------------
@@ -137,13 +159,16 @@ def cmd_import(args: argparse.Namespace) -> int:
 
     conn = _open_database()
     failed = False
+    account_id = None
     for path in args.files:
         if not path.is_file():
             print(f"{path}: file not found", file=sys.stderr)
             failed = True
             continue
+        if account_id is None:
+            account_id = _account_for(conn, BANK_PLATFORM, args.account)
         try:
-            result = import_csv(conn, path, profile, source=args.source)
+            result = import_csv(conn, path, profile, source=args.source, account_id=account_id)
         except (OSError, UnicodeDecodeError) as exc:
             if isinstance(exc, UnicodeDecodeError):
                 reason = f"cannot be decoded as {profile.encoding}: wrong profile?"
@@ -321,13 +346,16 @@ def cmd_winlog_import(args: argparse.Namespace) -> int:
         raise CliError(f"Windows event mapping: {exc}") from None
     conn = _open_database()
     failed = False
+    account_id = None
     for path in args.files:
         if not path.is_file():
             print(f"{path}: file not found", file=sys.stderr)
             failed = True
             continue
+        if account_id is None:
+            account_id = _account_for(conn, WINLOG_PLATFORM, args.account)
         try:
-            result = import_winlog(conn, path, mapping)
+            result = import_winlog(conn, path, mapping, account_id=account_id)
         except WinlogFileError as exc:
             print(f"{path}: {exc}", file=sys.stderr)
             failed = True
@@ -445,6 +473,8 @@ def cmd_social_import(args: argparse.Namespace) -> int:
             args.max_entries,
             settings_username(),
             dry_run=args.dry_run,
+            account=args.account,
+            accept_new_identity=args.accept_new_identity,
         )
     except SocialImportError as exc:
         raise CliError(str(exc)) from None
@@ -477,6 +507,13 @@ def cmd_social_import(args: argparse.Namespace) -> int:
         print(
             f"    stream '{group.stream}', {group.message} "
             f"({group.count:,} records, first {first})"
+        )
+    if result.account:
+        print(f"  account: {result.account}")
+    if result.own_account_messages:
+        print(
+            f"  {result.own_account_messages:,} direct messages are with your own accounts "
+            "(left out of the combined analysis)"
         )
     for note in result.notes:
         print(f"  {note}")
@@ -628,6 +665,15 @@ def _checkin_date(text: str) -> date:
         raise argparse.ArgumentTypeError("expected a date as YYYY-MM-DD") from None
 
 
+def _add_account_option(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--account",
+        default=None,
+        metavar="LABEL",
+        help="account label (created on first use; optional when the platform has one account)",
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ayin",
@@ -640,6 +686,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("files", nargs="+", type=Path, metavar="FILE")
     p.add_argument("--profile", required=True, help="bank profile name")
     p.add_argument("--source", default="bank_csv", help="source label (default: bank_csv)")
+    _add_account_option(p)
     p.set_defaults(func=cmd_import)
 
     p = sub.add_parser(
@@ -671,6 +718,7 @@ def build_parser() -> argparse.ArgumentParser:
     wsub = winlog.add_subparsers(dest="winlog_command", required=True, metavar="ACTION")
     p = wsub.add_parser("import", help="import export files (JSON Lines)")
     p.add_argument("files", nargs="+", type=Path, metavar="FILE")
+    _add_account_option(p)
     p.set_defaults(func=cmd_winlog_import)
     p = wsub.add_parser("stats", help="counts per log and type, date range, unmapped events")
     p.add_argument("--limit", type=int, default=15, metavar="N")
@@ -703,6 +751,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--dry-run",
         action="store_true",
         help="check everything and list all problems; write nothing, create no key",
+    )
+    _add_account_option(p)
+    p.add_argument(
+        "--accept-new-identity",
+        action="store_true",
+        help="store this export's identity for an account that has events but no identity yet, "
+        "even if the export shares no records with them",
     )
     p.set_defaults(func=cmd_social_import)
     p = ssub.add_parser("stats", help="per stream: counts, span, active days, hours (no values)")
