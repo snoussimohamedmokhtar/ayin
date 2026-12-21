@@ -249,6 +249,8 @@ insight ID that can be passed to `accept` or `dismiss`.
 | `social import FILE [--platform NAME] [--account LABEL] [--accept-new-identity]` | Import a social-media export (.json or .zip) with keyed hashes; reports time-zone calibration. |
 | `social stats` | Per stream: records, span, active days, hour histogram, sent/received. No values. |
 | `takeout inspect PATH... [--show-keys] [--max-records N] [--max-member-mb MB]` | Structure of Google Takeout zips (folder or files, multi-part): products, file counts by type, JSON/CSV structure, which items are HTML-only. No data folder needed; writes nothing; never prints values or file names. |
+| `google import PATH... [--account LABEL] [--dry-run] [--accept-overlap]` | Import Takeout zips or folders (My Activity, YouTube history, Chrome history; JSON or HTML) into a Google account. Atomic, idempotent, counts only. |
+| `google stats` | Per account and event type: events, span, active days, hours (not for day-level streams), the last import's counts. No values. |
 | `checkin [--mood 1-5] [--energy 1-5] [--date DATE]` | Record a daily check-in (asks for what is missing); prints only progress. |
 | `analyze [--as-of DATE]` | Run all analyzers (bank, system, social, check-ins) and save insights. |
 | `accounts` | List accounts: label, platform, event count, days, whether an identity is stored, DMs with your own accounts. |
@@ -546,6 +548,39 @@ counted. Event types come from the action label through a per-language table; un
 count as "other". Other formats: ICS later (structure only); mbox, vCard, KML/KMZ/GeoJSON/GPX/TCX,
 photos and videos are counted, never opened.
 
+### 6.12 Google activity import
+
+`ayin google import PATH --account google-main` turns Takeout activity into events of source
+`google`: `search`, `visit`, `app_use`, `youtube_watch`, `youtube_search`, `ai_prompt` and
+`chrome_visit`. JSON and HTML give identical events and dedup keys (`google|type|UTC second|hashed
+target`), so the two formats, overlapping exports and YouTube history against My Activity YouTube
+never duplicate. Between the two formats of one account an event within 2 seconds of a stored one
+with the same target is also taken as the same event and counted apart; the median difference
+between the formats is reported, and a whole-hour median warns about a wrong zone.
+
+- **Verb and type** come from the per-language label table and a fixed (product, verb) table;
+  anything unknown is counted as "other" and skipped. Ads (including YouTube "From Google Ads"),
+  Maps, Gmail, Photos, Drive and the Assistant are left out and counted; the Maps, Gmail, Photos
+  and Assistant folders are never opened, `locationInfos` is never read.
+- **Privacy.** Search terms, links, titles, channels and app names are keyed hashes (the same key
+  file as the social import); visits keep the registrable domain in clear (a pinned Public Suffix
+  List, MPL-2.0); `chrome_exclude.toml` in the data folder drops and counts domains (for Chrome
+  and for visits). Gemini events keep only time and verb: no prompt, response, title or hash.
+  App names are hashed; the category (social, messaging, ...) comes from `app_categories.toml` and
+  is stored in clear, your own `google_app_categories.toml` beats it, and apps listed in
+  `google_apps_clear.toml` are also stored by name.
+- **Times.** JSON is exact UTC. HTML follows the zone policy: an explicit offset or unambiguous
+  abbreviation is exact, ambiguous ones (IST, CST, BST, AST) are skipped and counted unless set
+  under `[takeout.zones]` in `settings.toml`, a date with no zone uses `local_offset` (counted as
+  a guess). Play Store and Android "Used" records are stored with `ts_precision = 'day'` because
+  Google logs them in batches: analyses must not use their hour.
+- **Accounts.** A label per account. An import where 5% or more of its keys (and at least 50)
+  already exist under another Google account is refused unless `--accept-overlap` is given. The
+  identity check from a Profile file is not built yet.
+- **Safety.** One transaction; an unreadable file refuses the whole import; dry runs touch
+  neither the database nor the key; memory is bounded by streaming (only the account's stored
+  keys are held). Nothing printed is a value: counts, fixed words, days and hours.
+
 ---
 
 ## 7. Privacy and Security Model
@@ -571,7 +606,7 @@ photos and videos are counted, never opened.
 
 ## 8. Testing and Quality
 
-- **1241 automated tests**, linted with ruff, sockets disabled during tests.
+- **1410 automated tests**, linted with ruff, sockets disabled during tests.
 - **Ground-truth testing.** A synthetic 12-month dataset contains planted
   patterns, and tests assert that each one is detected and that normal months
   produce no false alarms.
