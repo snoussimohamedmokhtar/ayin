@@ -171,3 +171,59 @@ def test_the_minimum_additions_is_a_parameter():
     events = months_of("followers", [1] * 12)
 
     assert only(run(events, min_additions=9), "followers")[0].type == "social_network_growth"
+
+
+# --- "no new ... since" also when there is not enough data -------------------------------------
+
+
+def with_export_end(events, day):
+    """The same events plus a view on `day`: the export is known to run until then."""
+    return [*events, socev("views", datetime(day.year, day.month, day.day, 12), "end")]
+
+
+@pytest.mark.parametrize("stream", ["followers", "following"])
+def test_few_months_still_say_when_nothing_new_was_added(stream):
+    events = with_export_end(months_of(stream, [10] * 3), date(2026, 12, 11))  # last add 2025-04-05
+
+    (finding,) = only(run(events), stream)
+
+    assert finding.type == "insufficient_data"
+    assert finding.numbers["no_new_since"] == "2025-04-05"
+    assert finding.summary.endswith(f" No new {stream} since 2025-04-05.")
+
+
+def test_too_few_additions_still_say_when_nothing_new_was_added():
+    events = with_export_end(months_of("followers", [1] * 12), date(2026, 12, 11))
+
+    (finding,) = only(run(events), "followers")
+
+    assert finding.type == "insufficient_data"
+    assert "additions in recent and baseline months" in finding.summary
+    assert finding.summary.endswith(" No new followers since 2026-01-05.")
+
+
+def test_a_recent_addition_adds_no_line():
+    events = with_export_end(months_of("followers", [10] * 3), date(2025, 5, 20))  # 45 days
+
+    (finding,) = only(run(events), "followers")
+
+    assert finding.type == "insufficient_data"
+    assert finding.numbers["no_new_since"] is None
+    assert "No new" not in finding.summary
+
+
+def test_the_threshold_is_more_than_sixty_days():
+    exactly = with_export_end(months_of("followers", [10] * 3), date(2025, 6, 4))  # 60 days
+    over = with_export_end(months_of("followers", [10] * 3), date(2025, 6, 5))  # 61 days
+
+    assert "No new" not in only(run(exactly), "followers")[0].summary
+    assert "No new followers since 2025-04-05" in only(run(over), "followers")[0].summary
+
+
+def test_the_fingerprint_does_not_depend_on_the_line():
+    a = only(run(with_export_end(months_of("followers", [10] * 3), date(2025, 5, 20))), "followers")
+    b = only(
+        run(with_export_end(months_of("followers", [10] * 3), date(2026, 12, 11))), "followers"
+    )
+
+    assert a[0].fingerprint == b[0].fingerprint

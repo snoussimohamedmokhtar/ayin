@@ -42,9 +42,19 @@ def clock_text(minutes_after_midnight: int) -> str:
 
 
 def insufficient_data(
-    analysis: str, label: str, *, period: Period, have: dict[str, int], need: dict[str, int]
+    analysis: str,
+    label: str,
+    *,
+    period: Period,
+    have: dict[str, int],
+    need: dict[str, int],
+    extra_numbers: dict | None = None,
+    extra_text: str = "",
 ) -> Finding:
-    """Counts only, never a conclusion. One per analysis, refreshed by each run."""
+    """Counts only, never a conclusion. One per analysis, refreshed by each run.
+
+    `extra_numbers` / `extra_text` add a plain fact (not a conclusion) to the finding.
+    """
     have_text = ", ".join(f"{value} {key.replace('_', ' ')}" for key, value in have.items())
     need_text = ", ".join(f"{value} {key.replace('_', ' ')}" for key, value in need.items())
     return make_finding(
@@ -52,8 +62,8 @@ def insufficient_data(
         {"analysis": analysis},
         period=period,
         currency=None,
-        numbers={"analysis": analysis, "have": have, "need": need},
-        summary=f"Not enough data for {label} yet: {have_text} (need {need_text}).",
+        numbers={"analysis": analysis, "have": have, "need": need, **(extra_numbers or {})},
+        summary=f"Not enough data for {label} yet: {have_text} (need {need_text}).{extra_text}",
         evidence=(),
     )
 

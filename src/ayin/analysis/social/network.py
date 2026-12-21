@@ -84,6 +84,11 @@ def _one(
     goes_on = any(e.day > as_of for e in events)
     through = as_of if goes_on else export_end - timedelta(days=1)
     months = complete_months(window.first_day, through)
+    quiet_since = (
+        window.last_day.isoformat() if (export_end - window.last_day).days > quiet_days else None
+    )
+    quiet_text = f" No new {stream} since {quiet_since}." if quiet_since else ""
+    quiet = {"extra_numbers": {"no_new_since": quiet_since}, "extra_text": quiet_text}
     if len(months) < min_months:
         return [
             insufficient_data(
@@ -92,6 +97,7 @@ def _one(
                 period=Period(window.first_day, window.as_of),
                 have={"complete_months": len(months), "records": len(window.events)},
                 need={"complete_months": min_months},
+                **quiet,
             )
         ]
     added: Counter[date] = Counter(e.day.replace(day=1) for e in window.events)
@@ -109,6 +115,7 @@ def _one(
                     "complete_months": len(months),
                 },
                 need={"additions_in_recent_and_baseline_months": min_additions},
+                **quiet,
             )
         ]
     recent_mean = statistics.mean(added[m] for m in recent)
@@ -116,10 +123,6 @@ def _one(
     trend = trend_ratio(recent_mean, baseline_mean, change)
     wording = {"up": "is up", "down": "is down", "steady": "is steady"}[trend]
     first_m, last_m = months[0], months[-1]
-    quiet_since = (
-        window.last_day.isoformat() if (export_end - window.last_day).days > quiet_days else None
-    )
-    quiet_text = f" No new {stream} since {quiet_since}." if quiet_since else ""
     recent_set = set(recent)
     sample = [e for e in window.events if e.day.replace(day=1) in recent_set]
     return [
