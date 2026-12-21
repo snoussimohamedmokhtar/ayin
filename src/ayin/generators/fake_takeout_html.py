@@ -154,13 +154,13 @@ def page(
     days_seen = set()
     for n in range(count):
         moment = START + timedelta(days=rng.randrange(days), minutes=rng.randrange(1440))
-        days_seen.add(moment.date())
         form = zone_form if zone_form != "mixed" else ("abbrev", "offset", "none")[n % 3]
         zone = _zone(moment, form, language)
         if n < unrecognised:
             when = f"ZZ date unknown {n}"
         else:
             when = format_date(moment, language, zone, narrow_space=narrow_space)
+            days_seen.add(moment.date())
             key = "offset" if form == "offset" else zone or "none"
             truth.zones[key] = truth.zones.get(key, 0) + 1
         chunks.append(
