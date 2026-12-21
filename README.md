@@ -527,6 +527,18 @@ prints a 24-hour histogram, the active days and the first and last day (the only
 guard lets through) per item and per product. Zones convert as in the zone policy; the local
 offset comes from `--local-offset +HH:MM` or `settings.toml`, else hours print as written.
 
+Three more diagnostics. Timestamp clustering, per item and per product: records, distinct
+minutes, records per distinct minute for each hour, the share of records sharing their exact
+minute with 5 or more others, and the five largest clusters (numbers only), to spot batch
+logging. Duplicates between YouTube history and My Activity YouTube: records equal on time to
+the second, action label and hashed link, with the counts unique to each side (numbers only).
+The Profile and Account items are read for field names and types only, plus a count of file
+names containing an `@` sign, to find where Takeout holds the account identity.
+
+`--show-products` also prints the product names from caption cells that are not on the known
+list, with counts, so they can be added to the table. **Its output is for your own terminal and
+is not for pasting**; the report starts with a line saying so. Action labels never print.
+
 Proposal for the Takeout connector: explicit offsets and unambiguous abbreviations convert to
 UTC exactly; ambiguous abbreviations are skipped and counted unless set in `settings.toml`;
 dates without a zone use `local_offset`, reported as a guess; unknown shapes are skipped and
@@ -559,7 +571,7 @@ photos and videos are counted, never opened.
 
 ## 8. Testing and Quality
 
-- **1193 automated tests**, linted with ruff, sockets disabled during tests.
+- **1241 automated tests**, linted with ruff, sockets disabled during tests.
 - **Ground-truth testing.** A synthetic 12-month dataset contains planted
   patterns, and tests assert that each one is detected and that normal months
   produce no false alarms.
