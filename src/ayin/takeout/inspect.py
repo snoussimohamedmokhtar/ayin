@@ -111,6 +111,7 @@ _VOCABULARY_TEXT = " ".join(
         "RE-EXPORT AS JSON items with HTML files and or CSV none given are not readable zip",
         "archives STRUCTURE inspected records skipped too large could parse",
         "first only NOTE TIME spans days distinct day no known field names print as key",
+        "folder folders",
         "history My Activity Search Maps Assistant Play Store",
         "KEYS hidden shown unless collapsed others N the",
     ]
@@ -190,6 +191,7 @@ class Structure:
 @dataclass
 class Findings:
     archives: int = 0
+    folders: int = 0
     member_count: int = 0
     total_size: int = 0
     by_product: dict[str, Counter] = field(default_factory=dict)  # product -> ext -> files
@@ -280,7 +282,10 @@ def scan(
     for export in exports:
         for path in (export.parts[n] for n in sorted(export.parts)):
             with open_archive(path) as archive:
-                findings.archives += 1
+                if export.folder:
+                    findings.folders += 1
+                else:
+                    findings.archives += 1
                 for member in members(archive):
                     findings.member_count += 1
                     findings.total_size += member.size
@@ -313,8 +318,11 @@ def _product_order(name: str) -> tuple[int, str]:
 
 
 def render(findings: Findings, exports: list[Export], unreadable_inputs: int) -> str:
+    what = f"{_n(findings.archives)} zip files"
+    if findings.folders:
+        what += f" and {_n(findings.folders)} folders"
     lines = [
-        f"TAKEOUT  {_n(findings.archives)} zip files in {_n(len(exports))} exports, "
+        f"TAKEOUT  {what} in {_n(len(exports))} exports, "
         f"{_n(findings.member_count)} members, {_size(findings.total_size)} total"
     ]
     if unreadable_inputs:
@@ -323,6 +331,9 @@ def render(findings: Findings, exports: list[Export], unreadable_inputs: int) ->
         lines.append(f"NOTE  {_n(findings.encrypted)} encrypted members were skipped")
     lines += ["", "EXPORTS"]
     for number, export in enumerate(exports, start=1):
+        if export.folder:
+            lines.append(f"  export {number}: folder")
+            continue
         gap = export.missing
         missing = "no part missing" if not gap else "parts missing " + ", ".join(map(str, gap))
         lines.append(f"  export {number}: {_n(len(export.parts))} parts, {missing}")
@@ -415,7 +426,7 @@ def inspect_takeout(
     """The report for the given zips or folders. Raises TakeoutError."""
     exports, unreadable = collect(paths)
     if not exports:
-        raise TakeoutError("no zip archives were found in the given paths")
+        raise TakeoutError("no zip archives or Takeout folders were found in the given paths")
     findings = scan(
         exports, show_keys=show_keys, max_records=max_records, max_member_mb=max_member_mb
     )

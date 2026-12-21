@@ -245,3 +245,38 @@ def test_cli_errors_do_not_echo_paths(tmp_path, ayin):
     empty.mkdir()
     code, _, err = ayin("takeout", "inspect", empty)
     assert code != 0 and "ZZempty" not in err and "no zip" in err
+
+
+# --- extracted folders ----------------------------------------------------------------------
+
+
+def test_an_extracted_folder_gives_the_same_structure_as_the_zips(tmp_path):
+    zips = tmp_path / "zips"
+    zips.mkdir()
+    build(zips)
+    folder = tmp_path / "folder"
+    for z in sorted(zips.glob("*.zip")):
+        with zipfile.ZipFile(z) as archive:
+            archive.extractall(folder)
+
+    from_zips = report(zips)
+    from_folder = report(folder)
+
+    assert "1 folders" in from_folder.splitlines()[0] and "0 zip files" in from_folder
+    assert "export 1: folder" in from_folder
+    body = lambda text: text[text.index("PRODUCT") :]  # noqa: E731
+    assert body(from_folder) == body(from_zips)
+    for marker in FORBIDDEN:
+        assert marker not in from_folder
+
+
+def test_a_folder_next_to_zips_is_a_separate_export(tmp_path):
+    build(tmp_path)
+    (tmp_path / "Takeout" / "Chrome").mkdir(parents=True)
+    (tmp_path / "Takeout" / "Chrome" / "History.json").write_text(
+        json.dumps({"Browser History": [{"time_usec": 1}]})
+    )
+
+    text = report(tmp_path)
+
+    assert "3 zip files and 1 folders in 2 exports" in text

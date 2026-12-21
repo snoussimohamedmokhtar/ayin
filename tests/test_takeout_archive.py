@@ -116,3 +116,75 @@ def test_a_broken_archive_raises_without_the_name(tmp_path):
         open_archive(bad)
 
     assert "ZZbad" not in str(caught.value)
+
+
+# --- extracted folders --------------------------------------------------------------------------
+
+
+def extract(zip_path: Path, into: Path) -> None:
+    with zipfile.ZipFile(zip_path) as archive:
+        archive.extractall(into)
+
+
+def test_an_extracted_takeout_folder_is_an_export_read_in_place(tmp_path):
+    z = make_zip(
+        tmp_path / "t.zip", {"Takeout/YouTube/history/a.json": b"[]", "Takeout/x.bin": b"1"}
+    )
+    root = tmp_path / "out"
+    extract(z, root)
+    z.unlink()
+
+    exports, unreadable = collect([root])
+
+    assert unreadable == 0 and len(exports) == 1
+    assert exports[0].folder and exports[0].missing == []
+    with open_archive(exports[0].parts[1]) as archive:
+        listed = {m.name: (m.size, m.extension) for m in members(archive)}
+        assert listed == {"YouTube/history/a.json": (2, "json"), "x.bin": (1, "other")}
+        (first,) = [m for m in members(archive) if m.extension == "json"]
+        assert open_member(archive, first).read() == b"[]"
+
+
+def test_a_folder_without_a_takeout_folder_counts_when_it_holds_products(tmp_path):
+    (tmp_path / "My Activity" / "Search").mkdir(parents=True)
+    (tmp_path / "My Activity" / "Search" / "MyActivity.html").write_text("<p>x</p>")
+
+    exports, _ = collect([tmp_path])
+
+    assert len(exports) == 1 and exports[0].folder
+
+
+def test_unrelated_folders_are_not_exports(tmp_path):
+    (tmp_path / "ZZphotos").mkdir()
+    (tmp_path / "ZZphotos" / "a.jpg").write_bytes(b"x")
+
+    assert collect([tmp_path]) == ([], 0)
+
+
+def test_zips_and_folders_can_be_mixed(tmp_path):
+    make_zip(tmp_path / "a-001.zip")
+    (tmp_path / "Takeout" / "Chrome").mkdir(parents=True)
+    (tmp_path / "Takeout" / "Chrome" / "History.json").write_text("{}")
+
+    exports, _ = collect([tmp_path])
+
+    assert sorted(e.folder for e in exports) == [False, True]
+
+
+def test_links_inside_a_folder_are_not_followed(tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.json").write_text("[1]")
+    root = tmp_path / "Takeout" / "YouTube"
+    root.mkdir(parents=True)
+    (root / "ok.json").write_text("[]")
+    try:
+        (root / "link.json").symlink_to(outside / "secret.json")
+        (root / "linkdir").symlink_to(outside, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("symbolic links are not available here")
+
+    (export,) = collect([tmp_path / "Takeout"])[0]
+
+    with open_archive(export.parts[1]) as archive:
+        assert [m.name for m in members(archive)] == ["YouTube/ok.json"]
