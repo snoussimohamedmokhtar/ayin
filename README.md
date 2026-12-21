@@ -505,6 +505,25 @@ unless `--show-keys` is given. It lists items that exist only as HTML and need a
 re-export. A stricter guard than `ayin inspect` refuses to print any word that is not part of
 the tool's own vocabulary, short words included. It needs no data folder and writes nothing.
 
+Extracted `Takeout` folders are read in place like zips. HTML activity pages (My Activity,
+YouTube history) are read by a streaming, bounded-memory reader on the standard library: no
+scripts run, nothing is fetched. The tool finds the repeating record element and prints the
+structure of one record shape: tag paths, how often each part is present or empty, and its
+kind (date, url, number, short/medium/long text). Class and attribute names follow the same
+`<key N>` rule; links, titles and text are never printed, not even hosts. Dates are
+recognised by shape only (English, French, Arabic month names, 12 or 24-hour clock, zone
+form, numeric day/month order) and the report gives the shapes, the language, days spanned
+and how many records had no recognisable date. Ambiguous zone abbreviations (IST, CST, BST,
+AST) are flagged. CSV files report BOM and rows shorter or longer than the header.
+Maps and Gmail activity are inspected for structure only and stay out of every connector.
+
+Proposal for the Takeout connector: explicit offsets and unambiguous abbreviations convert to
+UTC exactly; ambiguous abbreviations are skipped and counted unless set in `settings.toml`;
+dates without a zone use `local_offset`, reported as a guess; unknown shapes are skipped and
+counted. Event types come from the action label through a per-language table; unknown labels
+count as "other". Other formats: ICS later (structure only); mbox, vCard, KML/KMZ/GeoJSON/GPX/TCX,
+photos and videos are counted, never opened.
+
 ---
 
 ## 7. Privacy and Security Model
@@ -530,7 +549,7 @@ the tool's own vocabulary, short words included. It needs no data folder and wri
 
 ## 8. Testing and Quality
 
-- **1031 automated tests**, linted with ruff, sockets disabled during tests.
+- **1124 automated tests**, linted with ruff, sockets disabled during tests.
 - **Ground-truth testing.** A synthetic 12-month dataset contains planted
   patterns, and tests assert that each one is detected and that normal months
   produce no false alarms.
