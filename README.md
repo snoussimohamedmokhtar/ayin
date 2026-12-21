@@ -551,8 +551,8 @@ photos and videos are counted, never opened.
 ### 6.12 Google activity import
 
 `ayin google import PATH --account google-main` turns Takeout activity into events of source
-`google`: `search`, `visit`, `app_use`, `youtube_watch`, `youtube_search`, `ai_prompt` and
-`chrome_visit`. JSON and HTML give identical events and dedup keys (`google|type|UTC second|hashed
+`google`: `search`, `visit`, `app_use`, `youtube_watch`, `youtube_search`, `ai_prompt`,
+`chrome_visit` and `site_activity`. JSON and HTML give identical events and dedup keys (`google|type|UTC second|hashed
 target`), so the two formats, overlapping exports and YouTube history against My Activity YouTube
 never duplicate. Between the two formats of one account an event within 2 seconds of a stored one
 with the same target is also taken as the same event and counted apart; the median difference
@@ -562,6 +562,21 @@ between the formats is reported, and a whole-hour median warns about a wrong zon
   anything unknown is counted as "other" and skipped. Ads (including YouTube "From Google Ads"),
   Maps, Gmail, Photos, Drive and the Assistant are left out and counted; the Maps, Gmail, Photos
   and Assistant folders are never opened, `locationInfos` is never read.
+- **Products.** Google Analytics becomes `site_activity` (its own stream: only a hashed target, no
+  domain or title; listed in `rules.EXCLUDED_FROM_COMBINED`, so it stays out of any combined
+  cross-source feature until validated). Images keeps only "Searched for" (as `search`); its other
+  verbs are counted as left out. AI Mode is an `ai_prompt` like Gemini (time and verb only). Help
+  is excluded. The report lists every product with its kept and left-out counts. Chrome history
+  is read from `BrowserHistory.json` (or `History.json`); the Account product (it holds IP
+  addresses) is never opened, and only the Profile JSON is read for the identity.
+- **Unknown wording.** `ayin takeout inspect ... --show-verbs` (for your terminal only, marked NOT
+  FOR PASTING) prints the leading 1 to 3 words of unrecognised action labels seen 20 times or
+  more; the normal report only gives a per-product verb histogram of counts. Map phrases to a
+  verb in `google_labels.toml` in the data folder (`[labels]`, `"phrase" = "searched"`; words:
+  searched, used, visited, watched, viewed, prompted, ignore). Your phrases beat the built-in
+  table and are used by both inspect and import. If more than 20% of the records of the included
+  products have an unrecognised verb, the import is refused unless `--accept-unknown-verbs`; a
+  dry run only warns.
 - **Privacy.** Search terms, links, titles, channels and app names are keyed hashes (the same key
   file as the social import); visits keep the registrable domain in clear (a pinned Public Suffix
   List, MPL-2.0); `chrome_exclude.toml` in the data folder drops and counts domains (for Chrome
@@ -576,7 +591,13 @@ between the formats is reported, and a whole-hour median warns about a wrong zon
   Google logs them in batches: analyses must not use their hour.
 - **Accounts.** A label per account. An import where 5% or more of its keys (and at least 50)
   already exist under another Google account is refused unless `--accept-overlap` is given. The
-  identity check from a Profile file is not built yet.
+  identity is a keyed hash of the first Profile e-mail (lower case; for gmail.com also without
+  dots and "+tag"); the address, name and gender are never stored or printed. A different
+  identity under a label, or one identity under two labels, is refused; an account with events
+  but no identity gets one only from an export that shares events with it (else
+  `--accept-new-identity`). An export with no Profile imports with the note "identity not checked
+  (no Profile in this export)" and keeps the overlap guard. `ayin accounts` shows whether an
+  identity is stored.
 - **Safety.** One transaction; an unreadable file refuses the whole import; dry runs touch
   neither the database nor the key; memory is bounded by streaming (only the account's stored
   keys are held). Nothing printed is a value: counts, fixed words, days and hours.
@@ -606,7 +627,7 @@ between the formats is reported, and a whole-hour median warns about a wrong zon
 
 ## 8. Testing and Quality
 
-- **1410 automated tests**, linted with ruff, sockets disabled during tests.
+- **1500 automated tests**, linted with ruff, sockets disabled during tests.
 - **Ground-truth testing.** A synthetic 12-month dataset contains planted
   patterns, and tests assert that each one is detected and that normal months
   produce no false alarms.

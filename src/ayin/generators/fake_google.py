@@ -415,6 +415,9 @@ def build(
     narrow_space: bool = False,
     items: list[Item] | None = None,
     extras: bool = False,
+    email: str | None = None,
+    profile_layout: str = "plain",
+    account_folder: bool = False,
 ) -> GoogleTruth:
     """Write one fake export (a zip) of `fmt` ("json" or "html") and return the truth."""
     items = items if items is not None else make_items(seed, count, days, extras=extras)
@@ -431,5 +434,30 @@ def build(
             zone_form=zone_form,
             narrow_space=narrow_space,
         )
+    if email is not None or account_folder:
+        _add_profile(path, email, profile_layout, account_folder)
     truth.zips.append(path)
     return truth
+
+
+def _add_profile(path: Path, email: str | None, layout: str, account_folder: bool) -> None:
+    """A Profile JSON (e-mail, name, gender, all planted) and, on request, an Account folder."""
+    with zipfile.ZipFile(path, "a", zipfile.ZIP_DEFLATED) as archive:
+        if email is not None:
+            profile = {
+                "name": {"givenName": "ZZGiven", "familyName": "ZZFamily"},
+                "gender": {"type": "ZZgender"},
+                "birthday": {"year": 1999},
+                "emails": [{"value": email}, {"value": "ZZother@elsewhere.example"}],
+            }
+            if layout == "empty-emails":
+                profile["emails"] = []
+            elif layout == "no-emails":
+                del profile["emails"]
+            elif layout == "wrapped":
+                profile = [profile]  # an extra array layer
+            archive.writestr("Takeout/Profile/Profile.json", json.dumps(profile))
+        if account_folder:
+            archive.writestr(
+                "Takeout/Google Account/ZZ.SubscriberInfo.json", json.dumps({"ip": "ZZ10.0.0.1"})
+            )

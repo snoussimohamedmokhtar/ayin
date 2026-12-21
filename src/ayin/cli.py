@@ -506,6 +506,7 @@ def cmd_google_import(args: argparse.Namespace) -> int:
             max_member_mb=args.max_member_mb,
             labels=wording,
             accept_unknown_verbs=args.accept_unknown_verbs,
+            accept_new_identity=args.accept_new_identity,
         )
     except (google_importer.GoogleImportError, AppsError) as exc:
         raise CliError(str(exc)) from None
@@ -876,6 +877,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--accept-unknown-verbs",
         action="store_true",
         help="import even if more than 20%% of the records have an unrecognised action wording",
+    )
+    p.add_argument(
+        "--accept-new-identity",
+        action="store_true",
+        help="store this export's identity for an account that has events but no identity yet, "
+        "even if the export shares no events with them",
     )
     p.add_argument("--max-member-mb", type=float, default=GOOGLE_MAX_MEMBER_MB)
     p.set_defaults(func=cmd_google_import)

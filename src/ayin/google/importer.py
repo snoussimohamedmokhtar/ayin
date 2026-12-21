@@ -24,11 +24,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from ayin import accounts
-from ayin.google import PLATFORM, SOURCE, domains, export, readers, rules, times, urls
+from ayin.google import PLATFORM, SOURCE, domains, export, identity, readers, rules, times, urls
 from ayin.google.apps import AppRules
 from ayin.social.mapping import parse_offset
 from ayin.social.secret import Hasher, SecretError, open_hasher
 from ayin.takeout import activity
+from ayin.takeout.archive import TakeoutError
 
 PARSER_VERSION = "google-1"
 BATCH = 2000
@@ -40,6 +41,8 @@ CHROME_WINDOW_SECONDS = 120
 META_PREFIX = "google_last_import:"
 SKIP_OTHER = "other"
 NO_TIME = rules.NO_TIME
+NO_PROFILE_NOTE = "identity not checked (no Profile in this export)"
+NO_EMAIL_NOTE = "identity not checked (no e-mail found in the Profile of this export)"
 
 
 class GoogleImportError(Exception):
@@ -63,6 +66,9 @@ class GoogleResult:
     no_seconds: int = 0  # HTML times without seconds
     pair_diffs: Counter = field(default_factory=Counter)  # seconds (HTML - JSON) -> pairs
     overlap_other: int = 0
+    need_shared_keys: bool = False  # identity empty, account has events: the export must share keys
+    shared_keys: int = 0  # export events already stored for this account (either format)
+    stored_before: int = 0  # events the account held before this import
     keys_seen: int = 0
     included_records: int = 0  # activity records of the products that can become events
     unknown_verb: int = 0  # of those, records whose action wording is not recognised
@@ -308,8 +314,11 @@ def import_google(
     are those of `_import_google`. Raises GoogleImportError and changes nothing when the import
     is refused.
     """
-    with activity.extra_labels(labels):
-        return _import_google(conn, paths, policy, **options)
+    try:
+        with activity.extra_labels(labels):
+            return _import_google(conn, paths, policy, **options)
+    except TakeoutError as exc:  # a path that does not exist, or no Takeout in it
+        raise GoogleImportError(str(exc)) from None
 
 
 def _import_google(
@@ -323,8 +332,8 @@ def _import_google(
     excluded_domains: frozenset[str] = frozenset(),
     apps: AppRules | None = None,
     max_member_mb: float = export.DEFAULT_MAX_MEMBER_MB,
-    identity_hash: str | None = None,
     accept_unknown_verbs: bool = False,
+    accept_new_identity: bool = False,
 ) -> GoogleResult:
     """Import Takeout zips or folders into one Google account, atomically.
 
@@ -334,7 +343,15 @@ def _import_google(
     """
     result = GoogleResult(dry_run=dry_run)
     apps = apps or AppRules.from_config()
+    profile = identity.find(paths, max_member_mb)
     if dry_run or conn is None:
+        result.notes.append(
+            "identity is compared in a real import (a Profile e-mail was found)"
+            if profile.email
+            else NO_PROFILE_NOTE
+            if not profile.profile_files
+            else NO_EMAIL_NOTE
+        )
         hasher = Hasher(os.urandom(32))
         return _run(
             None,
@@ -354,13 +371,18 @@ def _import_google(
         with conn:
             hasher = open_hasher(conn)
             chosen = accounts.choose(conn, PLATFORM, account)
-            decision = accounts.judge_identity(conn, chosen, identity_hash)
-            if decision.fill and identity_hash is not None:
-                accounts.store_identity(conn, chosen, identity_hash)
-                result.notes.append("the account identity was stored for this label")
-            elif decision.note:
-                result.notes.append(decision.note)
+            identity_hash = hasher.digest(identity.KIND, profile.email) if profile.email else None
+            need_overlap = False
+            if identity_hash is None:
+                result.notes.append(NO_EMAIL_NOTE if profile.profile_files else NO_PROFILE_NOTE)
+            else:
+                decision = accounts.judge_identity(conn, chosen, identity_hash)
+                need_overlap = decision.check_overlap and not accept_new_identity
+                if decision.fill:
+                    accounts.store_identity(conn, chosen, identity_hash)
+                    result.notes.append("the account identity was stored for this label")
             result.account = chosen.label
+            result.need_shared_keys = need_overlap
             return _run(
                 conn,
                 paths,
@@ -396,6 +418,7 @@ def _run(
     accept_unknown_verbs: bool = False,
 ) -> GoogleResult:
     existing = _Existing(conn, account_id)
+    result.stored_before = len(existing.formats)
     other_keys: set[str] = set()
     if conn is not None and account_id is not None:
         other_keys = {
@@ -439,6 +462,7 @@ def _run(
         seen_this_run.add(event.key)
         stored_format = existing.formats.get(event.key)
         if stored_format is not None:
+            result.shared_keys += 1
             result.duplicates[event.type] += 1
             if stored_format and stored_format != event.fmt:
                 result.pair_diffs[0] += 1
@@ -448,6 +472,7 @@ def _run(
             closest = min(near, key=abs)
             result.pair_diffs[round(closest)] += 1
             if abs(closest) <= FALLBACK_SECONDS:
+                result.shared_keys += 1
                 result.fallback[event.type] += 1
                 continue
         existing.formats[event.key] = event.fmt
@@ -494,6 +519,13 @@ def _run(
             f"{result.overlap_other:,} of the {result.keys_seen:,} events in this export already "
             "exist under another Google account, so it may be that account's export. "
             "Nothing was imported. If it really is this account, run again with --accept-overlap"
+        )
+    if result.need_shared_keys and result.stored_before and not result.shared_keys:
+        raise GoogleImportError(
+            f"none of the {result.keys_seen:,} events in this export match the "
+            f"{result.stored_before:,} events already stored for this label, which has no "
+            "account identity yet, so it may be another account's export. Nothing was "
+            "imported. If it really is this account, run again with --accept-new-identity"
         )
     _check_verbs(result, accept_unknown_verbs)
     if conn is not None and account_id is not None and label is not None:

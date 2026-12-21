@@ -77,6 +77,9 @@ def _kind_of(member_name: str, extension: str) -> tuple[str | None, bool]:
     return None, False
 
 
+READ_ERRORS = _READ_ERRORS
+
+
 def _digest(path: Path, folder_names: list[str] | None = None) -> str:
     """sha256 of a zip file (streamed), or of the member listing of a folder."""
     sha = hashlib.sha256()
