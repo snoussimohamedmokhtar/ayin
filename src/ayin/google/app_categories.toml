@@ -1,0 +1,67 @@
+# Categories of the apps that Google logs as "Used". An app's name is matched against the
+# keywords below (accents, case, digits and punctuation do not matter; whole words) and only
+# the CATEGORY is stored in clear: the app name itself is stored as a keyed hash unless it is
+# listed in google_apps_clear.toml. An app that matches nothing is "other".
+#
+# Your own file, google_app_categories.toml in the data folder, uses the same format; its
+# categories beat these outright. The longest keyword wins inside a file.
+
+[[category]]
+name = "social"
+keywords = ["Facebook", "Instagram", "TikTok", "Twitter", "Snapchat", "Pinterest", "Reddit", "LinkedIn", "Threads", "Tumblr", "BeReal", "Mastodon"]
+
+[[category]]
+name = "messaging"
+keywords = ["WhatsApp", "Messenger", "Telegram", "Signal", "Viber", "Messages", "Skype", "Discord", "Slack", "Teams", "Meet", "Duo", "Hangouts", "Line", "WeChat", "Chat"]
+
+[[category]]
+name = "video"
+keywords = ["YouTube", "Netflix", "Twitch", "Prime Video", "Disney", "Vimeo", "VLC", "MX Player", "Kodi", "Plex", "Crunchyroll", "Shahid"]
+
+[[category]]
+name = "music"
+keywords = ["Spotify", "Deezer", "SoundCloud", "YouTube Music", "Shazam", "Anghami", "Audible", "Podcasts"]
+
+[[category]]
+name = "games"
+keywords = ["Candy Crush", "Clash of Clans", "PUBG", "Fortnite", "Minecraft", "Roblox", "Among Us", "Subway Surfers", "Free Fire", "Genshin", "Ludo", "Chess", "Solitaire", "Sudoku", "Game"]
+
+[[category]]
+name = "browser"
+keywords = ["Chrome", "Firefox", "Opera", "Brave", "Edge", "Samsung Internet", "Browser", "DuckDuckGo"]
+
+[[category]]
+name = "banking"
+keywords = ["Bank", "Banque", "Banking", "PayPal", "Wise", "Revolut", "Payoneer", "Wallet", "Pay"]
+
+[[category]]
+name = "shopping"
+keywords = ["Amazon", "AliExpress", "eBay", "Temu", "Shein", "Jumia", "Etsy", "Wish", "OLX"]
+
+[[category]]
+name = "maps"
+keywords = ["Maps", "Waze", "Uber", "Bolt", "Careem", "Citymapper"]
+
+[[category]]
+name = "productivity"
+keywords = ["Docs", "Sheets", "Slides", "Drive", "Calendar", "Keep", "Notion", "Evernote", "Office", "Word", "Excel", "PowerPoint", "Outlook", "Gmail", "Mail", "Dropbox", "Zoom", "Calculator", "Clock", "Files"]
+
+[[category]]
+name = "ai"
+keywords = ["Gemini", "ChatGPT", "Copilot", "Claude", "Perplexity", "Assistant"]
+
+[[category]]
+name = "health"
+keywords = ["Fit", "Health", "Strava", "Calm", "Headspace", "Fitness", "Sleep", "Period"]
+
+[[category]]
+name = "news"
+keywords = ["News", "Medium", "Flipboard", "Pocket", "Feedly"]
+
+[[category]]
+name = "photo"
+keywords = ["Photos", "Camera", "Gallery", "Snapseed", "Lightroom", "VSCO", "CapCut", "Canva"]
+
+[[category]]
+name = "system"
+keywords = ["Settings", "Play Store", "Phone", "Contacts", "Launcher", "Dialer", "Files", "Android", "System"]

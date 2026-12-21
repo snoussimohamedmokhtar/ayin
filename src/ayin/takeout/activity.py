@@ -68,6 +68,9 @@ LABELS: dict[str, tuple[str, ...]] = {
     "Read": ("Read", "A lu", "Lu", "قرأت"),
     "Called": ("Called", "A appelé", "Appelé", "اتصلت بـ"),
     "Started": ("Started", "A démarré", "Démarré", "بدأت"),
+    "Prompted": (
+        "Prompted", "A envoyé le prompt", "A envoyé la requête", "Requête envoyée", "أرسلت طلبا",
+    ),
     "Skipped": ("Skipped", "A passé", "Passé", "تخطيت"),
 }
 
