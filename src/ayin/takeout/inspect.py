@@ -35,7 +35,7 @@ from ayin.inspector import (
     collapse_keys,
     string_hint,
 )
-from ayin.takeout import products
+from ayin.takeout import htmlinspect, products
 from ayin.takeout.archive import (
     Export,
     Member,
@@ -45,6 +45,7 @@ from ayin.takeout.archive import (
     open_archive,
     open_member,
 )
+from ayin.takeout.htmlstream import HtmlStreamError
 from ayin.takeout.jsonstream import JsonStreamError, iter_records
 
 DEFAULT_MAX_RECORDS = 1_000_000
@@ -112,6 +113,7 @@ _VOCABULARY_TEXT = " ".join(
         "archives STRUCTURE inspected records skipped too large could parse",
         "first only NOTE TIME spans days distinct day no known field names print as key",
         "folder folders",
+        htmlinspect.VOCABULARY_TEXT,
         "history My Activity Search Maps Assistant Play Store",
         "KEYS hidden shown unless collapsed others N the",
     ]
@@ -198,6 +200,8 @@ class Findings:
     size_by_product: Counter = field(default_factory=Counter)
     by_item: dict[tuple[str, str], Counter] = field(default_factory=dict)
     structures: dict[tuple[str, str], Structure] = field(default_factory=dict)
+    html: dict[tuple[str, str], htmlinspect.HtmlStructure] = field(default_factory=dict)
+    html_printed: set[str] = field(default_factory=set)  # names printed on purpose
     encrypted: int = 0
 
 
@@ -255,18 +259,51 @@ def _inspect_member(
     structure.files += 1
     try:
         _feed(structure, member, open_member(archive, member), max_records)
-    except (
-        JsonStreamError,
-        TakeoutError,
-        csv.Error,
-        UnicodeDecodeError,
-        zipfile.BadZipFile,
-        zlib.error,
-        EOFError,
-        OSError,
-        RuntimeError,
-        NotImplementedError,
-    ):
+    except _READ_ERRORS:
+        structure.unreadable += 1
+
+
+_READ_ERRORS = (
+    JsonStreamError,
+    HtmlStreamError,
+    TakeoutError,
+    csv.Error,
+    UnicodeDecodeError,
+    zipfile.BadZipFile,
+    zlib.error,
+    EOFError,
+    OSError,
+    RuntimeError,
+    NotImplementedError,
+)
+
+
+def _inspect_html_member(
+    findings: Findings,
+    archive,
+    member: Member,
+    product: str,
+    item: str,
+    show_keys: bool,
+    max_records: int,
+    max_bytes: int,
+) -> None:
+    key = (product, item)
+    structure = findings.html.get(key)
+    if structure is None:
+        structure = findings.html[key] = htmlinspect.HtmlStructure(show_keys=show_keys)
+    if member.size > max_bytes:
+        structure.too_large += 1
+        return
+    structure.files += 1
+    try:
+        htmlinspect.inspect_html(
+            open_member(archive, member),
+            structure,
+            lambda: open_member(archive, member),
+            max_records,
+        )
+    except _READ_ERRORS:
         structure.unreadable += 1
 
 
@@ -298,6 +335,17 @@ def scan(
                     elif product in products.INSPECTED and member.extension in ("json", "csv"):
                         _inspect_member(
                             findings, archive, member, product, show_keys, max_records, max_bytes
+                        )
+                    elif product in products.INSPECTED and member.extension == "html":
+                        _inspect_html_member(
+                            findings,
+                            archive,
+                            member,
+                            product,
+                            item,
+                            show_keys,
+                            max_records,
+                            max_bytes,
                         )
     return findings
 
@@ -359,6 +407,12 @@ def render(findings: Findings, exports: list[Export], unreadable_inputs: int) ->
         findings.structures.items(), key=lambda kv: (_product_order(kv[0][0]), kv[0][1])
     ):
         lines += ["", *_render_structure(product, extension, structure)]
+    for (product, item), html in sorted(
+        findings.html.items(), key=lambda kv: (_product_order(kv[0][0]), kv[0][1])
+    ):
+        text, printed = htmlinspect.render_structure(_item_label(product, item), html)
+        findings.html_printed |= printed
+        lines += ["", *text]
     return "\n".join(lines)
 
 
@@ -434,6 +488,7 @@ def inspect_takeout(
     printed: set[str] = set()
     for structure in findings.structures.values():
         printed |= structure.walker.printed_keys
+    printed |= findings.html_printed
     leaks = leaked_tokens(output, printed)
     if leaks:
         raise TakeoutError(

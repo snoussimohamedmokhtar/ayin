@@ -46,7 +46,17 @@ PRODUCT_ALIASES: dict[str, tuple[str, ...]] = {
     "Account": ("google account", "compte google", "access log activity"),
 }
 # product folders that may also appear below My Activity, with the same translations
-SUB_PRODUCTS = (YOUTUBE, CHROME, "Search", "Maps", "Assistant", "Play Store", "Photos", "Gmail")
+SUB_PRODUCTS = (
+    YOUTUBE,
+    CHROME,
+    "Search",
+    "Maps",
+    "Assistant",
+    "Play Store",
+    "Photos",
+    "Gmail",
+    "Android",
+)
 
 # Only these products have their JSON and CSV members opened to describe their structure.
 INSPECTED = (YOUTUBE, CHROME, MY_ACTIVITY, FIT)
