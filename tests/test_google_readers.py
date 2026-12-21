@@ -411,3 +411,21 @@ def test_a_date_looking_title_is_not_the_time(tmp_path):
 )
 def test_split_label(text, expected):
     assert activity.split_label(text) == expected
+
+
+def test_extra_nesting_layers_and_class_variants(tmp_path):
+    items = fake.make_items(4, 6, 40)
+    fake.build(tmp_path / "j", fmt="json", items=items)
+    fake.build(tmp_path / "h", fmt="html", items=items)
+    wrapped = tmp_path / "w.zip"
+    with zipfile.ZipFile(next((tmp_path / "h").glob("*.zip"))) as source:
+        with zipfile.ZipFile(wrapped, "w") as target:
+            for info in source.infolist():
+                text = source.read(info).decode("utf-8")
+                text = text.replace(
+                    '<div class="mdl-grid">', '<div class="outer"><div class="mdl-grid ZZwrap">', 1
+                ).replace("</body>", "</div></body>")
+                text = text.replace('class="outer-cell ', 'class="outer-cell ZZvariant ', 3)
+                target.writestr(info.filename, text)
+
+    assert comparable(read(wrapped)[0]) == comparable(read(tmp_path / "j")[0])
