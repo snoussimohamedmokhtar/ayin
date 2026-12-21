@@ -36,6 +36,11 @@ class Checkin:
         return SOURCE
 
     @property
+    def account(self) -> str:
+        """Check-ins belong to the person, not to an account."""
+        return ""
+
+    @property
     def dedup_key(self) -> str:
         return self.day.isoformat()
 

@@ -21,6 +21,7 @@ from ayin.analysis.system.data import SysEvent
 from ayin.checkins import Checkin, valid_score
 
 STATUSES = ("new", "accepted", "dismissed")
+VIEWS = ("combined", "accounts", "all")
 MIN_PREFIX = 6
 SHORT_ID_LENGTH = 8
 
@@ -55,6 +56,7 @@ class Insight:
     last_seen: str
     updated_at: str
     current: bool  # produced by the latest run
+    account: str | None = None  # label of a per-account insight; None = all accounts together
 
     @property
     def short_id(self) -> str:
@@ -80,8 +82,12 @@ def _payload(finding: Finding) -> str:
 
 def _evidence_refs(
     finding: Finding, by_event_id: dict[int, Txn | SysEvent | SocialEvent]
-) -> list[tuple[str, str]]:
-    refs = {(by_event_id[i].source, by_event_id[i].dedup_key) for i in finding.evidence}
+) -> list[tuple[str, str, str]]:
+    """(source, account label, dedup_key): the pair alone is not unique across accounts."""
+    refs = {
+        (by_event_id[i].source, by_event_id[i].account, by_event_id[i].dedup_key)
+        for i in finding.evidence
+    }
     return sorted(refs)
 
 
@@ -152,8 +158,8 @@ def save_run(
             if row is None:
                 insight_id = conn.execute(
                     "INSERT INTO insights (fingerprint, type, currency, period_start, period_end,"
-                    " payload, first_seen, last_seen, updated_at, last_run_id)"
-                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    " payload, first_seen, last_seen, updated_at, last_run_id, account)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         finding.fingerprint,
                         finding.type,
@@ -165,6 +171,7 @@ def save_run(
                         stamp,
                         stamp,
                         run_id,
+                        finding.account,
                     ),
                 ).lastrowid
                 _write_evidence(conn, insight_id, refs)
@@ -173,10 +180,10 @@ def save_run(
 
             insight_id = row["id"]
             old_refs = [
-                (r["source"], r["dedup_key"])
+                (r["source"], r["account"], r["dedup_key"])
                 for r in conn.execute(
-                    "SELECT source, dedup_key FROM insight_evidence WHERE insight_id = ?"
-                    " ORDER BY source, dedup_key",
+                    "SELECT source, account, dedup_key FROM insight_evidence"
+                    " WHERE insight_id = ? ORDER BY source, account, dedup_key",
                     (insight_id,),
                 )
             ]
@@ -219,10 +226,13 @@ def save_run(
     return SaveResult(run_id=run_id, stale=stale, **counts)
 
 
-def _write_evidence(conn: sqlite3.Connection, insight_id: int, refs: list[tuple[str, str]]) -> None:
+def _write_evidence(
+    conn: sqlite3.Connection, insight_id: int, refs: list[tuple[str, str, str]]
+) -> None:
     conn.executemany(
-        "INSERT INTO insight_evidence (insight_id, source, dedup_key) VALUES (?, ?, ?)",
-        [(insight_id, source, key) for source, key in refs],
+        "INSERT INTO insight_evidence (insight_id, source, account, dedup_key)"
+        " VALUES (?, ?, ?, ?)",
+        [(insight_id, source, account, key) for source, account, key in refs],
     )
 
 
@@ -243,11 +253,15 @@ def list_insights(
     statuses: Collection[str] | None = None,
     types: Collection[str] | None = None,
     include_stale: bool = False,
+    view: str = "combined",
 ) -> list[Insight]:
     """Insights ordered by period, type, fingerprint (deterministic).
 
-    By default only those produced by the latest run ("current").
+    By default only those produced by the latest run ("current"). `view`: "combined" (all
+    accounts together, the default), "accounts" (per-account insights only) or "all".
     """
+    if view not in VIEWS:
+        raise ValueError(f"unknown view {view!r}")
     run = latest_run(conn)
     latest_id = run["id"] if run else None
     clauses, params = [], []
@@ -260,9 +274,14 @@ def list_insights(
     if types is not None:
         clauses.append(f"i.type IN ({', '.join('?' * len(types))})")
         params.extend(types)
+    if view == "combined":
+        clauses.append("i.account IS NULL")
+    elif view == "accounts":
+        clauses.append("i.account IS NOT NULL")
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = conn.execute(
-        f"SELECT i.* FROM insights i {where} ORDER BY i.period_start, i.type, i.fingerprint",
+        f"SELECT i.* FROM insights i {where}"
+        " ORDER BY i.period_start, i.type, i.account, i.fingerprint",
         params,
     ).fetchall()
     return [_to_insight(conn, row, latest_id) for row in rows]
@@ -294,6 +313,7 @@ def _to_insight(conn: sqlite3.Connection, row: sqlite3.Row, latest_id: int | Non
         last_seen=row["last_seen"],
         updated_at=row["updated_at"],
         current=row["last_run_id"] == latest_id,
+        account=row["account"],
     )
 
 

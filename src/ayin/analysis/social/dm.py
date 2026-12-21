@@ -43,6 +43,7 @@ def dm_rhythm(
     min_sent_per_period: int = 20,
     share_points: float = 10.0,
     conversations_change: float = 0.20,
+    own_left_out: int = 0,
 ) -> list[Finding]:
     """Last weeks of direct messages against the weeks before, over three measures."""
     window = stream_window(events, stream, as_of)
@@ -112,6 +113,12 @@ def dm_rhythm(
         f"share of messages sent {bal_r:.0f}% against {bal_b:.0f}% ({bal_trend}); "
         f"median active chats per week {chats_r:g} against {chats_b:g} ({chats_trend})"
     )
+    own_numbers = {"messages_with_own_accounts_left_out": own_left_out} if own_left_out else {}
+    own_note = (
+        f" {own_left_out} messages with the person's own other accounts were left out."
+        if own_left_out
+        else ""
+    )
     return [
         make_finding(
             "social_dm_rhythm",
@@ -136,12 +143,13 @@ def dm_rhythm(
                 "recent_sent_messages": len(r_sent),
                 "baseline_sent_messages": len(b_sent),
                 "messages_with_unknown_direction": unknown,
+                **own_numbers,
             },
             summary=(
                 f"Direct messages, last {len(recent)} weeks "
                 f"({week_key(recent[0])}..{week_key(recent[-1])}) against the {len(baseline)} "
                 f"weeks before: {summary_change}. {unknown} messages with unknown direction "
-                f"were left out of the shares. Window {window_text(window.weeks)}."
+                f"were left out of the shares.{own_note} Window {window_text(window.weeks)}."
             ),
             evidence=sample_evidence(r_sent),
             assumptions=(

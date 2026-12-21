@@ -146,3 +146,61 @@ def judge_identity(
 
 def store_identity(conn: sqlite3.Connection, account: Account, identity_hash: str) -> None:
     conn.execute("UPDATE accounts SET identity_hash = ? WHERE id = ?", (identity_hash, account.id))
+
+
+@dataclass(frozen=True)
+class Summary:
+    account: Account
+    events: int
+    first_day: str | None
+    last_day: str | None
+    own_messages: int  # direct messages with the person's own other accounts
+
+
+def summaries(conn: sqlite3.Connection, platform: str | None = None) -> list[Summary]:
+    """Per account: how many events, over which days, how many DMs with own accounts."""
+    out = []
+    for account in list_accounts(conn, platform):
+        row = conn.execute(
+            "SELECT COUNT(*), MIN(substr(ts, 1, 10)), MAX(substr(ts, 1, 10)) FROM events"
+            " WHERE account_id = ?",
+            (account.id,),
+        ).fetchone()
+        own = [
+            a.identity_hash
+            for a in list_accounts(conn, account.platform)
+            if a.identity_hash and a.id != account.id
+        ]
+        own_messages = 0
+        if own:
+            own_messages = conn.execute(
+                "SELECT COUNT(*) FROM events WHERE account_id = ? AND json_extract(metadata,"
+                f" '$.partner') IN ({', '.join('?' * len(own))})",
+                (account.id, *own),
+            ).fetchone()[0]
+        out.append(Summary(account, row[0], row[1], row[2], own_messages))
+    return out
+
+
+def render(items: list[Summary]) -> str:
+    """A table of labels and counts. Identities are never shown, only whether one is stored."""
+    if not items:
+        return "No accounts yet. They are created by the first import."
+    header = ["LABEL", "PLATFORM", "EVENTS", "FIRST DAY", "LAST DAY", "IDENTITY", "OWN-DMS"]
+    rows = [
+        [
+            i.account.label,
+            i.account.platform,
+            f"{i.events:,}",
+            i.first_day or "-",
+            i.last_day or "-",
+            "yes" if i.account.identity_hash else "no",
+            f"{i.own_messages:,}" if i.own_messages else "-",
+        ]
+        for i in items
+    ]
+    widths = [max(len(r[c]) for r in [header, *rows]) for c in range(len(header))]
+    return "\n".join(
+        "  ".join(cell.ljust(width) for cell, width in zip(row, widths, strict=True)).rstrip()
+        for row in [header, *rows]
+    )

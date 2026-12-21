@@ -15,7 +15,7 @@ from ayin.analysis.anomalies import detect_anomalies
 from ayin.analysis.cashflow import project_cashflow
 from ayin.analysis.checkin import checkin_associations
 from ayin.analysis.data import Txn
-from ayin.analysis.findings import Finding
+from ayin.analysis.findings import Finding, for_account
 from ayin.analysis.recurring import detect_recurring
 from ayin.analysis.social import analyze_social
 from ayin.analysis.social.data import SocialEvent
@@ -85,6 +85,59 @@ def coverage(
     ]
 
 
+def _bank_findings(visible: list[Txn], as_of: date) -> list[Finding]:
+    if not visible:
+        return []
+    bank_as_of = min(as_of, max(t.day for t in visible))
+    return [
+        *monthly_summary(visible),
+        *detect_recurring(visible, as_of=bank_as_of),
+        *detect_anomalies(visible),
+        *project_cashflow(visible, as_of=bank_as_of),
+    ]
+
+
+def _system_findings(events: list[SysEvent], as_of: date) -> list[Finding]:
+    if not events:
+        return []
+    system_as_of = min(as_of, max(e.day for e in events))
+    return [
+        *system_usage(events, as_of=system_as_of),
+        *usage_gaps(events, as_of=system_as_of),
+        *late_night(events, as_of=system_as_of),
+        *unexpected_shutdowns(events, as_of=system_as_of),
+        *recurring_crashes(events, as_of=system_as_of),
+        *rhythm_drift(events, as_of=system_as_of),
+    ]
+
+
+def _by_label(items: list) -> dict[str, list]:
+    """Items grouped by account label; empty unless there are two or more accounts."""
+    labelled: dict[str, list] = {}
+    for item in items:
+        labelled.setdefault(item.account, []).append(item)
+    return labelled if len(labelled) >= 2 else {}
+
+
+def _per_account(
+    visible: list[Txn], events: list[SysEvent], social: list[SocialEvent], as_of: date
+) -> list[Finding]:
+    """The same analyzers over each account alone, for platforms with two or more accounts
+    (that have data). A platform with one account gets nothing here: it is the combined view."""
+    found: list[Finding] = []
+    for label, items in sorted(_by_label(visible).items()):
+        found += [for_account(f, label) for f in _bank_findings(items, as_of)]
+    for label, items in sorted(_by_label(events).items()):
+        found += [for_account(f, label) for f in _system_findings(items, as_of)]
+    platforms = sorted({e.platform for e in social})
+    for platform in platforms:
+        mine = [e for e in social if e.platform == platform]
+        for label, items in sorted(_by_label(mine).items()):
+            # messages between the person's own accounts count here: they are this account's
+            found += [for_account(f, label) for f in analyze_social(items, as_of=as_of)]
+    return found
+
+
 def analyze(
     txns: list[Txn],
     *,
@@ -93,32 +146,22 @@ def analyze(
     social_events: list[SocialEvent] = (),
     checkins: list[Checkin] = (),
 ) -> list[Finding]:
-    """All findings, in a fixed analyzer order. Data after `as_of` is ignored."""
-    findings: list[Finding] = []
+    """All findings, in a fixed analyzer order. Data after `as_of` is ignored.
+
+    Every analyzer first runs over all accounts together (the default view). Direct messages
+    between the person's own accounts are left out of that combined view, and counted. Then, for
+    each platform with two or more accounts, over each account alone (findings with `account`).
+    """
     visible = transactions_as_of(txns, as_of)
-    if visible:
-        bank_as_of = min(as_of, max(t.day for t in visible))
-        findings += [
-            *monthly_summary(visible),
-            *detect_recurring(visible, as_of=bank_as_of),
-            *detect_anomalies(visible),
-            *project_cashflow(visible, as_of=bank_as_of),
-        ]
     events = system_events_as_of(list(system_events), as_of)
-    if events:
-        system_as_of = min(as_of, max(e.day for e in events))
-        findings += [
-            *system_usage(events, as_of=system_as_of),
-            *usage_gaps(events, as_of=system_as_of),
-            *late_night(events, as_of=system_as_of),
-            *unexpected_shutdowns(events, as_of=system_as_of),
-            *recurring_crashes(events, as_of=system_as_of),
-            *rhythm_drift(events, as_of=system_as_of),
-        ]
-    social = social_events_as_of(list(social_events), as_of)
+    social_all = social_events_as_of(list(social_events), as_of)
+    findings: list[Finding] = [*_bank_findings(visible, as_of), *_system_findings(events, as_of)]
+    social = [e for e in social_all if not e.own_dm]
     if social:
-        findings += analyze_social(social, as_of=as_of)  # each stream uses its own as-of
+        # each stream uses its own as-of
+        findings += analyze_social(social, as_of=as_of, own_left_out=len(social_all) - len(social))
     visible_checkins = checkins_as_of(list(checkins), as_of)
     if visible_checkins:
         findings += checkin_associations(social, visible_checkins, as_of=as_of)
+    findings += _per_account(visible, events, social_all, as_of)
     return findings

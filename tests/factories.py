@@ -90,6 +90,9 @@ def socev(
     conversation: str | None = None,
     direction: str | None = None,
     event_type: str | None = None,
+    account: str = "",
+    platform: str = "",
+    own_dm: bool = False,
 ):
     """A social event at a local (+01:00) wall-clock time; `tag` only makes the key unique."""
     from ayin.analysis.social.data import SocialEvent
@@ -107,6 +110,9 @@ def socev(
         content=content,
         conversation=conversation,
         direction=direction,
+        account=account,
+        platform=platform,
+        own_dm=own_dm,
     )
 
 

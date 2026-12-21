@@ -16,14 +16,16 @@ from ayin.analysis.social.sessions import sessions
 from ayin.analysis.social.volume import daily_volume
 
 
-def analyze_social(events: list[SocialEvent], *, as_of: date) -> list[Finding]:
+def analyze_social(
+    events: list[SocialEvent], *, as_of: date, own_left_out: int = 0
+) -> list[Finding]:
     """All social findings in a fixed analyzer order. Each stream uses its own as-of date."""
     return [
         *daily_volume(events, as_of=as_of),
         *late_night(events, as_of=as_of),
         *rhythm_drift(events, as_of=as_of),
         *rewatch(events, as_of=as_of),
-        *dm_rhythm(events, as_of=as_of),
+        *dm_rhythm(events, as_of=as_of, own_left_out=own_left_out),
         *sessions(events, as_of=as_of),
         *checking_frequency(events, as_of=as_of),
         *network_growth(events, as_of=as_of),

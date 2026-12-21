@@ -330,7 +330,7 @@ def cmd_checkin(args: argparse.Namespace) -> int:
         save_checkin(conn, day, mood, energy, now=now)
     except CheckinError as exc:
         raise CliError(str(exc), EXIT_USAGE) from None
-    features = daily_features(load_social_events(conn))
+    features = daily_features([e for e in load_social_events(conn) if not e.own_dm])
     paired = sum(1 for c in load_checkins(conn) if has_view_day(features, c.day))
     print(
         f"Saved check-in for {day.isoformat()}: {count_checkins(conn)} check-ins, "
@@ -380,7 +380,8 @@ def cmd_winlog_import(args: argparse.Namespace) -> int:
 
 
 def cmd_winlog_stats(args: argparse.Namespace) -> int:
-    rows = _open_database().execute(
+    conn = _open_database()
+    rows = conn.execute(
         "SELECT type, ts, tz_offset, ts_utc, metadata FROM events WHERE source = ?"
         " ORDER BY ts_utc, dedup_key",
         (WINLOG_SOURCE,),
@@ -411,6 +412,7 @@ def cmd_winlog_stats(args: argparse.Namespace) -> int:
     print("By type:")
     for name, count in sorted(types.items(), key=lambda item: (-item[1], item[0])):
         print(f"  {count:>6}  {name}")
+    _print_accounts(conn, WINLOG_PLATFORM)
     if unmapped:
         print(f"Most common unmapped events (log / provider / id), top {args.limit}:")
         ranked = sorted(unmapped.items(), key=lambda item: (-item[1], item[0]))
@@ -543,19 +545,38 @@ def cmd_social_stats(args: argparse.Namespace) -> int:
         return 0
     try:
         stats = social_stats.collect(conn, args.platform)
+        try:
+            order = [s.name for s in load_mapping(args.platform or "tiktok").streams]
+        except SocialMappingError:
+            order = None
+        print(social_stats.render(stats, order))
+        _print_accounts(conn, args.platform or "tiktok")
     finally:
         conn.close()
-    try:
-        order = [s.name for s in load_mapping(args.platform or "tiktok").streams]
-    except SocialMappingError:
-        order = None
-    print(social_stats.render(stats, order))
     return 0
+
+
+def cmd_accounts(args: argparse.Namespace) -> int:
+    conn = _open_database()
+    try:
+        print(accounts.render(accounts.summaries(conn)))
+    finally:
+        conn.close()
+    return 0
+
+
+def _print_accounts(conn: sqlite3.Connection, platform: str | None) -> None:
+    """Per-account counts, by label, when a platform has several accounts."""
+    items = accounts.summaries(conn, platform)
+    if len(items) >= 2:
+        print()
+        print("BY ACCOUNT")
+        print(accounts.render(items))
 
 
 def cmd_report(args: argparse.Namespace) -> int:
     try:
-        text = render_report(_open_database(), args.month)
+        text = render_report(_open_database(), args.month, by_account=args.by_account)
     except ReportError as exc:
         raise CliError(str(exc)) from None
     sys.stdout.write(text)
@@ -569,15 +590,17 @@ def cmd_insights_list(args: argparse.Namespace) -> int:
         statuses=statuses,
         types=args.type or None,
         include_stale=args.all,
+        view="all",
     )
     if not insights:
         print("No insights. Run `ayin analyze` to create them.")
         return 0
     for insight in insights:
         stale = "" if insight.current else " (older run)"
+        scope = f" [{insight.account}]" if insight.account else ""
         print(
             f"{insight.short_id}  {insight.status:<9}  {insight.type:<19}  "
-            f"{insight.summary}{stale}"
+            f"{insight.summary}{scope}{stale}"
         )
         if insight.note:
             print(f"{'':<12}note: {insight.note}")
@@ -785,6 +808,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.set_defaults(func=cmd_checkin)
 
+    p = sub.add_parser("accounts", help="list accounts: labels, platforms, counts (no identities)")
+    p.set_defaults(func=cmd_accounts)
+
     p = sub.add_parser("link", help="link transactions to merchants using the rules")
     p.set_defaults(func=cmd_link)
 
@@ -804,6 +830,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("report", help="print the monthly report")
     p.add_argument("--month", default=None, metavar="YYYY-MM", help="default: the as-of month")
+    p.add_argument(
+        "--by-account",
+        action="store_true",
+        help="also one block per account (platforms with two or more accounts)",
+    )
     p.set_defaults(func=cmd_report)
 
     insights = sub.add_parser("insights", help="review stored insights")

@@ -47,7 +47,11 @@ class ReportError(ValueError):
     """A user-facing problem, e.g. no analysis yet or a malformed month."""
 
 
-def render_report(conn: sqlite3.Connection, month: str | None = None) -> str:
+def render_report(
+    conn: sqlite3.Connection, month: str | None = None, *, by_account: bool = False
+) -> str:
+    """The monthly report over all accounts together; with `by_account`, followed by one
+    block per account for the platforms that have two or more accounts."""
     run = latest_run(conn)
     if run is None:
         raise ReportError("No analysis found. Run `ayin analyze` first.")
@@ -91,6 +95,8 @@ def render_report(conn: sqlite3.Connection, month: str | None = None) -> str:
         lines += _social_activity(month, insights)
     if has_checkins:
         lines += _checkins(month, insights, count_checkins(conn), _checkins_in(conn, month))
+    if by_account:
+        lines += _accounts(conn, month)
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
@@ -361,3 +367,41 @@ def _checkins(month: str, insights: list[Insight], total: int, in_month: int) ->
         "Mood and energy values are not shown.)"
     )
     return [*lines, ""]
+
+
+BANK_TYPES = (
+    "monthly_summary", "recurring", "price_change", "missed_recurring", "anomaly",
+    "cashflow_projection",
+)
+SYSTEM_TYPES = ("system_usage", *SYSTEM_TREND_TYPES, *SYSTEM_EVENT_TYPES, "recurring_crash")
+
+
+def _accounts(conn: sqlite3.Connection, month: str) -> list[str]:
+    """One block per account that has its own findings: the same sections over its data alone.
+
+    Only platforms with two or more accounts have such findings. Labels only, no identities.
+    """
+    per_account = list_insights(conn, statuses=("new", "accepted"), view="accounts")
+    labels = sorted({i.account for i in per_account})
+    lines = []
+    if not labels:
+        return ["BY ACCOUNT", "  no platform has two or more accounts with data", ""]
+    for label in labels:
+        mine = [i for i in per_account if i.account == label]
+        lines += [
+            f"ACCOUNT {label}",
+            "  (this account alone; the sections above cover all accounts together)",
+            "",
+        ]
+        if any(i.type in BANK_TYPES for i in mine):
+            in_month = [i for i in mine if month_key(i.period_start) == month]
+            lines += _bank_sections(month, mine, in_month)
+        if any(i.type in SYSTEM_TYPES or _is_system_analysis(i) for i in mine):
+            lines += _system_activity(month, mine)
+        if any(i.type in SOCIAL_TYPES or _is_social_analysis(i) for i in mine):
+            lines += _social_activity(month, mine)
+    return lines
+
+
+def _is_system_analysis(insight: Insight) -> bool:
+    return insight.type == "insufficient_data" and insight.numbers["analysis"] in SYSTEM_ANALYSES
