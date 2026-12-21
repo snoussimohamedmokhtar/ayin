@@ -395,7 +395,8 @@ def render_structure(label: str, s: HtmlStructure) -> tuple[list[str], set[str]]
                 f"{_kinds_text(stats.kinds)}, {_distinct_text(stats.distinct)}"
             )
     for key, stats in s.dates.items():
-        lines += ["", *_render_dates(namer, key, stats, s)]
+        lines += ["", *_render_dates(namer, key, stats)]
+    lines += ["", f"RECORDS WITHOUT A RECOGNISED DATE  {_n(s.records_without_date)}"]
     return lines, namer.printed
 
 
@@ -405,7 +406,7 @@ def _counts_text(counter: Counter) -> str:
     )
 
 
-def _render_dates(namer: Namer, key: tuple, stats: DateStats, s: HtmlStructure) -> list[str]:
+def _render_dates(namer: Namer, key: tuple, stats: DateStats) -> list[str]:
     _, relative, index = key
     owner = namer.segment(relative[-1]) if relative else "(record)"
     lines = [f"DATES  {owner} #{index}  ({_n(stats.texts)} texts)"]
@@ -422,5 +423,4 @@ def _render_dates(namer: Namer, key: tuple, stats: DateStats, s: HtmlStructure) 
     if stats.days:
         span = max(stats.days) - min(stats.days) + 1
         lines.append(f"  SPAN  {_n(span)} days, {_n(len(stats.days))} distinct days")
-    lines.append(f"  RECORDS WITHOUT A RECOGNISED DATE  {_n(s.records_without_date)}")
     return lines

@@ -112,7 +112,7 @@ _VOCABULARY_TEXT = " ".join(
         "RE-EXPORT AS JSON items with HTML files and or CSV none given are not readable zip",
         "archives STRUCTURE inspected records skipped too large could parse",
         "first only NOTE TIME spans days distinct day no known field names print as key",
-        "folder folders",
+        "folder folders CSV BOM rows shorter longer than header",
         htmlinspect.VOCABULARY_TEXT,
         "history My Activity Search Maps Assistant Play Store",
         "KEYS hidden shown unless collapsed others N the",
@@ -188,6 +188,9 @@ class Structure:
     too_large: int = 0
     capped: bool = False
     container_keys: set[str] = field(default_factory=set)
+    csv_bom: int = 0  # files that start with a byte order mark
+    csv_short: int = 0  # rows with fewer fields than the header
+    csv_long: int = 0  # rows with more fields than the header
 
 
 @dataclass
@@ -205,20 +208,26 @@ class Findings:
     encrypted: int = 0
 
 
-def _csv_records(raw):
+def _csv_records(raw, structure: Structure):
+    if raw.peek(3)[:3] == b"\xef\xbb\xbf":
+        structure.csv_bom += 1
     text = io.TextIOWrapper(raw, encoding="utf-8-sig", newline="")
     reader = csv.reader(text)
     header = next(reader, None)
     if header is None:
         return
     for row in reader:
+        if not row:
+            continue
+        structure.csv_short += len(row) < len(header)
+        structure.csv_long += len(row) > len(header)
         yield dict(zip(header, row, strict=False))
 
 
 def _feed(structure: Structure, member: Member, raw, max_records: int) -> None:
     walker = structure.walker
     if member.extension == "csv":
-        records = (("", row) for row in _csv_records(raw))
+        records = (("", row) for row in _csv_records(raw, structure))
     else:
         records = iter_records(raw)
     for key, value in records:
@@ -435,6 +444,11 @@ def _render_structure(product: str, extension: str, s: Structure) -> list[str]:
         lines.append(f"SKIPPED  {_n(s.unreadable)} files could not parse")
     if s.capped:
         lines.append(f"NOTE  first {_n(s.records)} records only")
+    if extension == "csv":
+        lines.append(
+            f"CSV  files with a BOM {_n(s.csv_bom)}, rows shorter than the header "
+            f"{_n(s.csv_short)}, rows longer than the header {_n(s.csv_long)}"
+        )
     if s.walker.show_keys:
         lines.append("KEYS  shown")
     else:

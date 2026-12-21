@@ -106,8 +106,8 @@ def _record(
     unclosed: bool,
     marker_class: bool,
 ) -> str:
-    close_p = "" if unclosed else "</p>"
-    close_div = "" if unclosed else "</div>"
+    close_p = "" if unclosed else "</p>"  # a browser closes a paragraph by itself
+    close_div = "</div>"
     extra = " ZZwrapper" if marker_class else ""
     body = ""
     if with_content:
