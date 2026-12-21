@@ -436,6 +436,16 @@ def cmd_inspect(args: argparse.Namespace) -> int:
     return 0
 
 
+def _takeout_local_offset(given: str | None) -> str | None:
+    """The offset for local hours: the option, else settings.toml if it is there, else none."""
+    if given is not None:
+        return given
+    try:
+        return local_offset_text()
+    except SocialMappingError:
+        return None
+
+
 def cmd_takeout_inspect(args: argparse.Namespace) -> int:
     try:
         report = inspect_takeout(
@@ -443,6 +453,7 @@ def cmd_takeout_inspect(args: argparse.Namespace) -> int:
             show_keys=args.show_keys,
             max_records=args.max_records,
             max_member_mb=args.max_member_mb,
+            local_offset=_takeout_local_offset(args.local_offset),
         )
     except TakeoutError as exc:
         raise CliError(str(exc)) from None
@@ -761,6 +772,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--max-records", type=int, default=DEFAULT_MAX_RECORDS)
     p.add_argument("--max-member-mb", type=float, default=DEFAULT_MAX_MEMBER_MB)
+    p.add_argument(
+        "--local-offset",
+        metavar="+HH:MM",
+        help="hours of the day in this local offset (default: settings.toml, else as written)",
+    )
     p.set_defaults(func=cmd_takeout_inspect)
 
     social = sub.add_parser("social", help="social-media exports (TikTok)")

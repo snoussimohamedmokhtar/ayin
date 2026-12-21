@@ -175,6 +175,8 @@ class DateShape:
     clock: str  # "12-hour", "24-hour" or "none"
     order: str | None  # numeric dates only: "day first", "month first", "unknown"
     day: int | None  # calendar day as an ordinal, when it can be known
+    minute: int | None = None  # minute of the day as written (24-hour), when there is a time
+    offset: int | None = None  # minutes east of UTC when the zone is explicit and unambiguous
 
 
 def _language_name(languages: frozenset[str]) -> str:
@@ -275,7 +277,35 @@ def _interpret(tokens: list[tuple[str, str]]) -> DateShape | None:
     day, order = _calendar_day(tokens, months, nums)
     if day is False:
         return None
-    return DateShape(_tidy(" ".join(pattern)), language, zone, clock, order, day)
+    minute = _minute_of_day(tokens, marker)
+    offset = _zone_offset(tokens, zone)
+    return DateShape(_tidy(" ".join(pattern)), language, zone, clock, order, day, minute, offset)
+
+
+def _minute_of_day(tokens, marker: str | None) -> int | None:
+    found = next((t for k, t in tokens if k == "time"), None)
+    if found is None:
+        return None
+    parts = found.split(":")
+    hour, minute = int(parts[0]), int(parts[1])
+    if marker is not None:
+        if not 1 <= hour <= 12:
+            return None
+        hour = hour % 12 + (12 if marker in _PM_SET else 0)
+    if hour > 23 or minute > 59:
+        return None
+    return hour * 60 + minute
+
+
+def _zone_offset(tokens, zone: str) -> int | None:
+    if zone == "offset":
+        text = next(t for k, t in tokens if k == "offset")
+        found = re.search(r"([+-])\s?(\d{1,2}):?(\d{2})?$", text)
+        if found is None:
+            return None
+        minutes = int(found.group(2)) * 60 + int(found.group(3) or 0)
+        return -minutes if found.group(1) == "-" else minutes
+    return ZONES[zone][0] if zone in ZONES else None
 
 
 def _tidy(shape: str) -> str:

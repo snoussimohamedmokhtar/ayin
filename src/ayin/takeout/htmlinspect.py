@@ -20,12 +20,14 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 from ayin.inspector import key_is_plain, length_bucket, string_hint
+from ayin.takeout import activity
+from ayin.takeout.activity import ActivityStats
 from ayin.takeout.dateshape import ZONES, DateShape, date_shape
 from ayin.takeout.htmlstream import iter_events
 
 MIN_REPEAT = 3  # a record container occurs at least this often
 MIN_DATE_SHARE = 0.5  # of its occurrences, this share holds a date
-MAX_DATES_PER_RECORD = 1.5  # on average: a group of records holds many dates, a record one
+MAX_DATES_PER_RECORD = 3.5  # a title or a caption may look like a date too
 MAX_PATHS = 5000  # distinct element paths remembered while looking for the container
 DISTINCT_CAP = 50
 _NBSP = dict.fromkeys([0xA0, 0x202F, 0x2009, 0x2007, 0x200A], " ")
@@ -177,6 +179,7 @@ class HtmlStructure:
     dates: dict[tuple, DateStats] = field(default_factory=dict)
     records_without_date: int = 0
     show_keys: bool = False
+    activity: ActivityStats = field(default_factory=ActivityStats)
 
 
 def _remember(distinct: set, value: str) -> None:
@@ -271,6 +274,67 @@ def describe(events, container: Path, structure: HtmlStructure, max_records: int
                     structure.parts[key].records += 1
 
 
+def collect_activity(events, container: Path, stats: ActivityStats, max_records: int) -> None:
+    """Label, product and timestamp of each record: a third, light pass."""
+    tags = tuple(tag for tag, _ in container)
+    primary = container[-1][1][0] if container[-1][1] else None
+    stack: list[dict] = []
+    record: dict | None = None
+    for event in events:
+        kind = event[0]
+        if kind == "start":
+            parent = stack[-1]["path"] if stack else ()
+            path = (*parent, _segment(event[1], event[2]))
+            frame = {"path": path, "tag": event[1], "start": False, "cell": False}
+            classes = path[-1][1]
+            if record is None and _is_container(path, tags, primary):
+                if stats.records >= max_records:
+                    return
+                record = {
+                    "label": None, "product": None, "after_b": False, "dates": [],
+                    "seen_content": False, "cell": None,
+                }
+                frame["start"] = True
+            elif record is not None and record["cell"] is None and "content-cell" in classes:
+                caption = any("caption" in name for name in classes)
+                record["cell"] = "caption" if caption else (
+                    "other" if record["seen_content"] else "content"
+                )
+                record["seen_content"] = record["seen_content"] or not caption
+                frame["cell"] = True
+            stack.append(frame)
+        elif kind == "text":
+            text = normalise_text(event[1])
+            if not text or record is None:
+                continue
+            if record["cell"] == "content":
+                if record["label"] is None:
+                    record["label"] = text
+                shape = date_shape(text)
+                if shape is not None and shape.clock != "none":
+                    record["dates"].append(shape)
+            elif record["cell"] == "caption":
+                if any(f["tag"] in ("b", "strong") for f in stack):
+                    record["after_b"] = True
+                elif record["after_b"] and record["product"] is None:
+                    record["product"] = text
+        elif stack:
+            frame = stack.pop()
+            if frame["cell"] and record is not None:
+                record["cell"] = None
+            if frame["start"] and record is not None:
+                label = record["label"]
+                if label is not None and date_shape(label) is not None:
+                    label = None
+                stats.add_record(
+                    label=label,
+                    product=record["product"],
+                    dates=record["dates"],
+                    has_cell=record["seen_content"],
+                )
+                record = None
+
+
 def inspect_html(raw, structure: HtmlStructure, reopen, max_records: int) -> None:
     """Two passes over one file: find the record, then describe it. `reopen()` gives the bytes."""
     counts = survey(iter_events(raw))
@@ -279,6 +343,7 @@ def inspect_html(raw, structure: HtmlStructure, reopen, max_records: int) -> Non
         structure.no_container += 1
         return
     describe(iter_events(reopen()), container, structure, max_records)
+    collect_activity(iter_events(reopen()), container, structure.activity, max_records)
 
 
 # --- rendering ----------------------------------------------------------------------------------
@@ -397,6 +462,7 @@ def render_structure(label: str, s: HtmlStructure) -> tuple[list[str], set[str]]
     for key, stats in s.dates.items():
         lines += ["", *_render_dates(namer, key, stats)]
     lines += ["", f"RECORDS WITHOUT A RECOGNISED DATE  {_n(s.records_without_date)}"]
+    lines += activity.render(s.activity)
     return lines, namer.printed
 
 

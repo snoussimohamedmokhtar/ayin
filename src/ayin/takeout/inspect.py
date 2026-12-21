@@ -35,7 +35,7 @@ from ayin.inspector import (
     collapse_keys,
     string_hint,
 )
-from ayin.takeout import htmlinspect, products
+from ayin.takeout import activity, htmlinspect, products
 from ayin.takeout.archive import (
     Export,
     Member,
@@ -114,12 +114,14 @@ _VOCABULARY_TEXT = " ".join(
         "first only NOTE TIME spans days distinct day no known field names print as key",
         "folder folders CSV BOM rows shorter longer than header",
         htmlinspect.VOCABULARY_TEXT,
+        activity.VOCABULARY_TEXT,
         "history My Activity Search Maps Assistant Play Store",
         "KEYS hidden shown unless collapsed others N the",
     ]
 )
 STRICT_VOCABULARY = frozenset(w.lower() for w in re.findall(r"\w+", _VOCABULARY_TEXT)) | VOCABULARY
 _WORD = re.compile(r"\w+")
+_ISO_DATE = re.compile(r"(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)")
 
 
 # --- walking records --------------------------------------------------------------------------
@@ -205,6 +207,7 @@ class Findings:
     structures: dict[tuple[str, str], Structure] = field(default_factory=dict)
     html: dict[tuple[str, str], htmlinspect.HtmlStructure] = field(default_factory=dict)
     html_printed: set[str] = field(default_factory=set)  # names printed on purpose
+    local_offset: int | None = None  # minutes east of UTC, for the hours of the day
     encrypted: int = 0
 
 
@@ -301,6 +304,7 @@ def _inspect_html_member(
     structure = findings.html.get(key)
     if structure is None:
         structure = findings.html[key] = htmlinspect.HtmlStructure(show_keys=show_keys)
+        structure.activity.local_offset = findings.local_offset
     if member.size > max_bytes:
         structure.too_large += 1
         return
@@ -322,8 +326,9 @@ def scan(
     show_keys: bool = False,
     max_records: int = DEFAULT_MAX_RECORDS,
     max_member_mb: float = DEFAULT_MAX_MEMBER_MB,
+    local_offset: int | None = None,
 ) -> Findings:
-    findings = Findings()
+    findings = Findings(local_offset=local_offset)
     max_bytes = int(max_member_mb * 1_000_000)
     for export in exports:
         for path in (export.parts[n] for n in sorted(export.parts)):
@@ -475,6 +480,11 @@ def leaked_tokens(text: str, printed_keys: set[str]) -> int:
     rest = text
     for key in sorted(printed_keys, key=len, reverse=True):
         rest = re.sub(rf"(?<!\w){re.escape(key)}(?!\w)", " ", rest)
+    # The one place an ISO date may print: first and last active day.
+    rest = "\n".join(
+        _ISO_DATE.sub(" ", line) if line.lstrip().startswith("ACTIVE DAYS") else line
+        for line in rest.splitlines()
+    )
     leaks = 0
     for token in _WORD.findall(rest):
         if token.isdigit():
@@ -490,13 +500,25 @@ def inspect_takeout(
     show_keys: bool = False,
     max_records: int = DEFAULT_MAX_RECORDS,
     max_member_mb: float = DEFAULT_MAX_MEMBER_MB,
+    local_offset: str | None = None,
 ) -> str:
-    """The report for the given zips or folders. Raises TakeoutError."""
+    """The report for the given zips or folders. Raises TakeoutError.
+
+    `local_offset` ('+01:00') converts timestamps with an explicit zone to local hours.
+    """
+    try:
+        minutes = None if local_offset is None else activity.parse_offset(local_offset)
+    except ValueError:
+        raise TakeoutError("the local offset must look like +01:00") from None
     exports, unreadable = collect(paths)
     if not exports:
         raise TakeoutError("no zip archives or Takeout folders were found in the given paths")
     findings = scan(
-        exports, show_keys=show_keys, max_records=max_records, max_member_mb=max_member_mb
+        exports,
+        show_keys=show_keys,
+        max_records=max_records,
+        max_member_mb=max_member_mb,
+        local_offset=minutes,
     )
     output = render(findings, exports, unreadable)
     printed: set[str] = set()
