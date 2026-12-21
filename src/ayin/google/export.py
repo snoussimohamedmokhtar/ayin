@@ -8,6 +8,7 @@ location, mail, photo or audio record is even read. Memory stays bounded: one re
 from __future__ import annotations
 
 import csv
+import hashlib
 import zipfile
 import zlib
 from collections import Counter
@@ -71,6 +72,21 @@ def _kind_of(member_name: str, extension: str) -> tuple[str | None, bool]:
     return None, False
 
 
+def _digest(path: Path, folder_names: list[str] | None = None) -> str:
+    """sha256 of a zip file (streamed), or of the member listing of a folder."""
+    sha = hashlib.sha256()
+    if folder_names is not None:
+        sha.update("\n".join(folder_names).encode())
+        return sha.hexdigest()
+    try:
+        with open(path, "rb") as handle:
+            for chunk in iter(lambda: handle.read(1 << 20), b""):
+                sha.update(chunk)
+    except OSError:
+        return ""
+    return sha.hexdigest()
+
+
 def read_exports(
     paths: list[Path],
     policy: times.ZonePolicy,
@@ -84,7 +100,12 @@ def read_exports(
     for export in exports:
         for part in (export.parts[n] for n in sorted(export.parts)):
             with open_archive(part) as archive:
-                for member in members(archive):
+                listing = [m for m in members(archive)]
+                origin = part.name if not export.folder else "folder"
+                digest = _digest(
+                    part, [f"{m.name}:{m.size}" for m in listing] if export.folder else None
+                )
+                for member in listing:
                     if member.extension not in ("json", "html"):
                         continue
                     kind, never_open = _kind_of(member.name, member.extension)
@@ -103,7 +124,9 @@ def read_exports(
                     try:
                         if member.extension == "json":
                             with open_member(archive, member) as raw:
-                                yield from readers.read_json(raw, kind)
+                                for record in readers.read_json(raw, kind):
+                                    record.origin, record.digest = origin, digest
+                                    yield record
                         else:
                             count = 0
                             reader = readers.read_html(
@@ -111,6 +134,7 @@ def read_exports(
                             )
                             for record in reader:
                                 count += 1
+                                record.origin, record.digest = origin, digest
                                 yield record
                             stats.no_record_found += count == 0
                         stats.files_read[label] += 1

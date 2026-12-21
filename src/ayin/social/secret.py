@@ -58,7 +58,9 @@ def open_hasher(conn: sqlite3.Connection) -> Hasher:
     stored = conn.execute("SELECT value FROM app_meta WHERE name = ?", (CHECK_NAME,)).fetchone()
     has_data = (
         stored is not None
-        or conn.execute("SELECT 1 FROM events WHERE source = 'social' LIMIT 1").fetchone()
+        or conn.execute(
+            "SELECT 1 FROM events WHERE source IN ('social', 'google') LIMIT 1"
+        ).fetchone()
     )
     if not path.exists():
         if has_data:

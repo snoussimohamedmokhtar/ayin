@@ -48,6 +48,8 @@ class Raw:
     how: str = ""  # times.EXACT, times.GUESSED, or the reason there is no time
     has_seconds: bool = True
     problem: str | None = None
+    origin: str = ""  # the zip (or folder) the record came from
+    digest: str = ""  # content hash of that zip, for the import batch
 
 
 def is_ads_text(text: str) -> bool:

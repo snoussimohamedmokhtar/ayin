@@ -84,6 +84,7 @@ class GoogleTruth:
     events: Counter = field(default_factory=Counter)  # type -> distinct events
     skipped: Counter = field(default_factory=Counter)  # reason -> records
     chrome: int = 0
+    not_opened: int = 0
     files: int = 0
     zips: list[Path] = field(default_factory=list)
     root: Path | None = None
@@ -180,9 +181,11 @@ def _truth_for(items: list[Item], chrome: list[tuple[str, datetime]]) -> GoogleT
     seen: set[tuple] = set()
     for item in items:
         event = EVENT_OF.get((item.product, item.verb))
-        if item.ads:
-            truth.skipped["ads"] += 1
-        elif item.product in ("Ads", "Maps", "Gmail"):
+        if item.product in ("Maps", "Gmail"):
+            truth.not_opened += 1  # their folders are never opened
+        elif item.ads:
+            truth.skipped["ads"] += 2  # in My Activity and in the YouTube history file
+        elif item.product == "Ads":
             truth.skipped["excluded product"] += 1
         elif item.product == "Unknown":
             truth.skipped["unknown product"] += 1
@@ -193,7 +196,8 @@ def _truth_for(items: list[Item], chrome: list[tuple[str, datetime]]) -> GoogleT
             if key not in seen:
                 seen.add(key)
                 truth.events[event] += 1
-    truth.events["chrome_visit"] = len({(u, t) for u, t in chrome})
+    if chrome:
+        truth.events["chrome_visit"] = len({(u, t) for u, t in chrome})
     return truth
 
 

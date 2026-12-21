@@ -41,6 +41,12 @@ from ayin.connectors.winlog_json import WinlogFileError, import_winlog
 from ayin.connectors.winlog_link import apply_winlog_mapping
 from ayin.connectors.winlog_mapping import OTHER, MappingError, WinlogMapping
 from ayin.db import get_connection, init_schema
+from ayin.google import domains as google_domains
+from ayin.google import importer as google_importer
+from ayin.google import report as google_report
+from ayin.google import times as google_times
+from ayin.google.apps import AppsError
+from ayin.google.export import DEFAULT_MAX_MEMBER_MB as GOOGLE_MAX_MEMBER_MB
 from ayin.insights.store import (
     STATUSES,
     InsightError,
@@ -462,6 +468,57 @@ def cmd_takeout_inspect(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_google_import(args: argparse.Namespace) -> int:
+    try:
+        offset = local_offset_text()
+    except SocialMappingError as exc:
+        if not args.dry_run:
+            raise CliError(str(exc), EXIT_USAGE) from None
+        offset = "+00:00"  # a dry run says so and goes on
+        print(f"note: {exc}", file=sys.stderr)
+    try:
+        policy = google_times.ZonePolicy(
+            _offset_minutes(offset), google_times.load_overrides()
+        )
+        excluded = google_domains.load_excluded()
+    except (google_times.ZoneSettingsError, google_domains.ExcludeError) as exc:
+        raise CliError(str(exc), EXIT_USAGE) from None
+    conn = None if args.dry_run else _open_database()
+    try:
+        result = google_importer.import_google(
+            conn,
+            args.paths,
+            policy,
+            account=args.account,
+            dry_run=args.dry_run,
+            accept_overlap=args.accept_overlap,
+            excluded_domains=excluded,
+            max_member_mb=args.max_member_mb,
+        )
+    except (google_importer.GoogleImportError, AppsError) as exc:
+        raise CliError(str(exc)) from None
+    finally:
+        if conn is not None:
+            conn.close()
+    print("\n".join(google_report.render_result(result, offset)))
+    return 0
+
+
+def _offset_minutes(text: str) -> int:
+    sign = -1 if text.startswith("-") else 1
+    hours, minutes = text.lstrip("+-").split(":")
+    return sign * (int(hours) * 60 + int(minutes))
+
+
+def cmd_google_stats(args: argparse.Namespace) -> int:
+    conn = _open_database()
+    try:
+        print("\n".join(google_report.render_stats(google_report.collect(conn))).lstrip("\n"))
+    finally:
+        conn.close()
+    return 0
+
+
 def cmd_social_import(args: argparse.Namespace) -> int:
     try:
         mapping = load_mapping(args.platform)
@@ -785,6 +842,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="hours of the day in this local offset (default: settings.toml, else as written)",
     )
     p.set_defaults(func=cmd_takeout_inspect)
+
+    google = sub.add_parser("google", help="Google Takeout activity (My Activity, YouTube, Chrome)")
+    gsub = google.add_subparsers(dest="google_command", required=True, metavar="ACTION")
+    p = gsub.add_parser("import", help="import Takeout zips or folders into a Google account")
+    p.add_argument("paths", nargs="+", type=Path, metavar="FOLDER_OR_ZIP")
+    p.add_argument("--account", metavar="LABEL", help="account label, e.g. google-main")
+    p.add_argument("--dry-run", action="store_true", help="count what would be imported")
+    p.add_argument(
+        "--accept-overlap",
+        action="store_true",
+        help="import even if 5%% or more of the events already exist under another account",
+    )
+    p.add_argument("--max-member-mb", type=float, default=GOOGLE_MAX_MEMBER_MB)
+    p.set_defaults(func=cmd_google_import)
+    p = gsub.add_parser("stats", help="counts, days and hours of the imported Google events")
+    p.set_defaults(func=cmd_google_stats)
 
     social = sub.add_parser("social", help="social-media exports (TikTok)")
     ssub = social.add_subparsers(dest="social_command", required=True, metavar="ACTION")
