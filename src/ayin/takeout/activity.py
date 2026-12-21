@@ -159,6 +159,21 @@ def match_label(text: str) -> str | None:
     return None
 
 
+def split_label(text: str) -> tuple[str | None, str]:
+    """(canonical verb, the rest of the text) for a title such as "Searched for something".
+
+    The longest verb at the start wins; the rest keeps its own spelling. (None, text) when the
+    text starts with no known verb.
+    """
+    words = text.split()
+    folded = [strip_marks(w).strip(":.") for w in words]
+    for variant, name in _LABEL_PAIRS:
+        parts = variant.split()
+        if len(parts) <= len(words) and folded[: len(parts)] == parts:
+            return name, " ".join(words[len(parts) :])
+    return None, text
+
+
 def match_product(text: str) -> str | None:
     key = strip_marks(text).strip(" :.")
     for candidate in (key, re.sub(r"^google\s+", "", key)):
