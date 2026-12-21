@@ -43,6 +43,7 @@ from ayin.connectors.winlog_mapping import OTHER, MappingError, WinlogMapping
 from ayin.db import get_connection, init_schema
 from ayin.google import domains as google_domains
 from ayin.google import importer as google_importer
+from ayin.google import labels as google_labels
 from ayin.google import report as google_report
 from ayin.google import times as google_times
 from ayin.google.apps import AppsError
@@ -461,7 +462,11 @@ def cmd_takeout_inspect(args: argparse.Namespace) -> int:
             max_member_mb=args.max_member_mb,
             local_offset=_takeout_local_offset(args.local_offset),
             show_products=args.show_products,
+            show_verbs=args.show_verbs,
+            labels=google_labels.load(),
         )
+    except google_labels.LabelsError as exc:
+        raise CliError(str(exc), EXIT_USAGE) from None
     except TakeoutError as exc:
         raise CliError(str(exc)) from None
     print(report)
@@ -481,7 +486,12 @@ def cmd_google_import(args: argparse.Namespace) -> int:
             _offset_minutes(offset), google_times.load_overrides()
         )
         excluded = google_domains.load_excluded()
-    except (google_times.ZoneSettingsError, google_domains.ExcludeError) as exc:
+        wording = google_labels.load()
+    except (
+        google_times.ZoneSettingsError,
+        google_domains.ExcludeError,
+        google_labels.LabelsError,
+    ) as exc:
         raise CliError(str(exc), EXIT_USAGE) from None
     conn = None if args.dry_run else _open_database()
     try:
@@ -494,6 +504,8 @@ def cmd_google_import(args: argparse.Namespace) -> int:
             accept_overlap=args.accept_overlap,
             excluded_domains=excluded,
             max_member_mb=args.max_member_mb,
+            labels=wording,
+            accept_unknown_verbs=args.accept_unknown_verbs,
         )
     except (google_importer.GoogleImportError, AppsError) as exc:
         raise CliError(str(exc)) from None
@@ -837,6 +849,12 @@ def build_parser() -> argparse.ArgumentParser:
         "with counts (for your own terminal; the output is not for pasting)",
     )
     p.add_argument(
+        "--show-verbs",
+        action="store_true",
+        help="also print the leading words of action labels that are not recognised, when "
+        "seen 20 times or more (for your own terminal; NOT FOR PASTING)",
+    )
+    p.add_argument(
         "--local-offset",
         metavar="+HH:MM",
         help="hours of the day in this local offset (default: settings.toml, else as written)",
@@ -853,6 +871,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--accept-overlap",
         action="store_true",
         help="import even if 5%% or more of the events already exist under another account",
+    )
+    p.add_argument(
+        "--accept-unknown-verbs",
+        action="store_true",
+        help="import even if more than 20%% of the records have an unrecognised action wording",
     )
     p.add_argument("--max-member-mb", type=float, default=GOOGLE_MAX_MEMBER_MB)
     p.set_defaults(func=cmd_google_import)

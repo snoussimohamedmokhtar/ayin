@@ -227,6 +227,7 @@ class Structure:
     csv_bom: int = 0  # files that start with a byte order mark
     csv_short: int = 0  # rows with fewer fields than the header
     csv_long: int = 0  # rows with more fields than the header
+    verbs: activity.VerbTally = field(default_factory=activity.VerbTally)
 
 
 @dataclass
@@ -243,6 +244,7 @@ class Findings:
     html_printed: set[str] = field(default_factory=set)  # names printed on purpose
     local_offset: int | None = None  # minutes east of UTC, for the hours of the day
     show_products: bool = False
+    show_verbs: bool = False
     at_names: Counter = field(default_factory=Counter)  # product -> file names with an @ sign
     encrypted: int = 0
 
@@ -263,6 +265,18 @@ def _csv_records(raw, structure: Structure):
         yield dict(zip(header, row, strict=False))
 
 
+def _tally_verb(structure: Structure, value: object) -> None:
+    """Count the action verb of an activity record (a title with a header or products)."""
+    if not isinstance(value, dict) or not isinstance(value.get("title"), str):
+        return
+    if "header" not in value and "products" not in value:
+        return
+    title = value["title"]
+    verb, _ = activity.split_label(title)
+    product = activity.product_key(value.get("header"), value.get("products"))
+    structure.verbs.add(product, verb, title)
+
+
 def _feed(structure: Structure, member: Member, raw, max_records: int) -> None:
     walker = structure.walker
     if member.extension == "csv":
@@ -274,6 +288,7 @@ def _feed(structure: Structure, member: Member, raw, max_records: int) -> None:
             structure.capped = True
             return
         structure.records += 1
+        _tally_verb(structure, value)
         if key is not None:
             if key not in structure.container_keys and len(structure.container_keys) >= (
                 MAX_PLAIN_KEYS
@@ -301,6 +316,7 @@ def _inspect_member(
     structure = findings.structures.get(key)
     if structure is None:
         structure = findings.structures[key] = Structure(TakeoutWalker(show_keys))
+        structure.verbs.show_phrases = findings.show_verbs
     if member.size > max_bytes:
         structure.too_large += 1
         return
@@ -342,6 +358,7 @@ def _inspect_html_member(
         structure = findings.html[key] = htmlinspect.HtmlStructure(show_keys=show_keys)
         structure.activity.local_offset = findings.local_offset
         structure.activity.show_products = findings.show_products
+        structure.activity.verbs.show_phrases = findings.show_verbs
         structure.activity.track_keys = key in DUPLICATE_ITEMS
     if member.size > max_bytes:
         structure.too_large += 1
@@ -366,8 +383,11 @@ def scan(
     max_member_mb: float = DEFAULT_MAX_MEMBER_MB,
     local_offset: int | None = None,
     show_products: bool = False,
+    show_verbs: bool = False,
 ) -> Findings:
-    findings = Findings(local_offset=local_offset, show_products=show_products)
+    findings = Findings(
+        local_offset=local_offset, show_products=show_products, show_verbs=show_verbs
+    )
     max_bytes = int(max_member_mb * 1_000_000)
     for export in exports:
         for path in (export.parts[n] for n in sorted(export.parts)):
@@ -473,6 +493,9 @@ def render(findings: Findings, exports: list[Export], unreadable_inputs: int) ->
         findings.structures.items(), key=lambda kv: (_product_order(kv[0][0]), kv[0][1])
     ):
         lines += ["", *_render_structure(product, extension, structure)]
+        more, shown = activity.verb_lines(structure.verbs)
+        lines += more
+        findings.html_printed |= shown
     for (product, item), html in sorted(
         findings.html.items(), key=lambda kv: (_product_order(kv[0][0]), kv[0][1])
     ):
@@ -486,6 +509,8 @@ def render(findings: Findings, exports: list[Export], unreadable_inputs: int) ->
         )
     if findings.show_products:
         lines.insert(0, "NOT FOR PASTING  this report shows product names from your data")
+    if findings.show_verbs:
+        lines.insert(0, "NOT FOR PASTING  this report shows wording from your data")
     return "\n".join(lines)
 
 
@@ -561,6 +586,8 @@ def inspect_takeout(
     max_member_mb: float = DEFAULT_MAX_MEMBER_MB,
     local_offset: str | None = None,
     show_products: bool = False,
+    show_verbs: bool = False,
+    labels: dict[str, str] | None = None,
 ) -> str:
     """The report for the given zips or folders. Raises TakeoutError.
 
@@ -573,14 +600,16 @@ def inspect_takeout(
     exports, unreadable = collect(paths)
     if not exports:
         raise TakeoutError("no zip archives or Takeout folders were found in the given paths")
-    findings = scan(
-        exports,
-        show_keys=show_keys,
-        max_records=max_records,
-        max_member_mb=max_member_mb,
-        local_offset=minutes,
-        show_products=show_products,
-    )
+    with activity.extra_labels(labels):
+        findings = scan(
+            exports,
+            show_keys=show_keys,
+            max_records=max_records,
+            max_member_mb=max_member_mb,
+            local_offset=minutes,
+            show_products=show_products,
+            show_verbs=show_verbs,
+        )
     output = render(findings, exports, unreadable)
     printed: set[str] = set()
     for structure in findings.structures.values():

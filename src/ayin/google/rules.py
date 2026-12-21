@@ -63,6 +63,7 @@ NOT_USED = "product not used"
 UNKNOWN_PRODUCT = "unknown product"
 OTHER_VERB = "other verb"
 NO_TIME = "no usable time"
+IGNORED_LABEL = "ignored label"  # a phrase the user mapped to "ignore"
 EXCLUDED_DOMAIN = "excluded domain"
 NO_TARGET = "no usable link or name"
 REASONS = (
@@ -71,6 +72,7 @@ REASONS = (
     NOT_USED,
     UNKNOWN_PRODUCT,
     OTHER_VERB,
+    IGNORED_LABEL,
     NO_TIME,
     EXCLUDED_DOMAIN,
     NO_TARGET,
@@ -92,6 +94,8 @@ def classify(product: str | None, verb: str | None, from_ads: bool = False) -> D
         return Decision(None, EXCLUDED, product)
     if from_ads:
         return Decision(None, ADS, product)
+    if verb == "Ignored":
+        return Decision(None, IGNORED_LABEL, product)
     if product in (GEMINI, AI_MODE):
         if verb in GEMINI_VERBS or (product == AI_MODE and verb == "Searched for"):
             return Decision(AI_PROMPT, None, product)
@@ -103,3 +107,10 @@ def classify(product: str | None, verb: str | None, from_ads: bool = False) -> D
     if found is None:
         return Decision(None, OTHER_VERB, product)
     return Decision(found, None, product)
+
+
+def is_included(product: str | None) -> bool:
+    """Whether records of this product can become events (some verb of it is kept)."""
+    if product is None or product in EXCLUDED_PRODUCTS:
+        return False
+    return product in (GEMINI, AI_MODE) or any(p == product for p, _ in RULES)

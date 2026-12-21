@@ -71,6 +71,17 @@ VERB_TEXT = {
     "prompt": {"english": "Prompted", "french": "A envoyé la requête", "arabic": "أرسلت طلبا"},
     "unknown": {"english": "ZZVerb", "french": "ZZVerb", "arabic": "ZZVerb"},
 }
+# a made-up wording set ("invented"): none of these words is in the verb table; the dates and
+# product names stay English
+INVENTED_VERBS = {
+    "search": "Zorbed",
+    "watch": "Glimmed",
+    "use": "Blorped",
+    "view": "Plinked",
+    "visit": "Wandered into",
+    "prompt": "Whispered to",
+    "unknown": "ZZVerb",
+}
 ADS_TEXT = {
     "english": "From Google Ads",
     "french": "Provenant de Google Ads",
@@ -255,8 +266,15 @@ def chrome_visits(seed: int, count: int, days: int, items: list[Item] | None = N
 # --- JSON -------------------------------------------------------------------------------
 
 
+def _verb_text(item: Item, language: str) -> str:
+    if language == "invented":
+        return INVENTED_VERBS[item.verb]
+    return VERB_TEXT[item.verb][language]
+
+
 def _json_record(item: Item, language: str) -> dict:
-    verb = VERB_TEXT[item.verb][language]
+    verb = _verb_text(item, language)
+    language = "english" if language == "invented" else language
     name = PRODUCT_NAME[item.product][language]
     record = {
         "header": name,
@@ -323,10 +341,11 @@ def local_time(utc: datetime) -> datetime:
 
 
 def _html_record(item: Item, language: str, zone_form: str, *, narrow_space: bool) -> str:
+    verb = _verb_text(item, language)
+    language = "english" if language == "invented" else language
     local = local_time(item.utc)
     zone = html_gen._zone(local, zone_form, language)
     when = html_gen.format_date(local, language, zone, narrow_space=narrow_space)
-    verb = VERB_TEXT[item.verb][language]
     name = PRODUCT_NAME[item.product][language]
     if item.url:
         body = f'{verb}&nbsp;<a href="{item.url}">{item.text}</a><br>'

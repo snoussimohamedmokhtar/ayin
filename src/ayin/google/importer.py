@@ -28,6 +28,7 @@ from ayin.google import PLATFORM, SOURCE, domains, export, readers, rules, times
 from ayin.google.apps import AppRules
 from ayin.social.mapping import parse_offset
 from ayin.social.secret import Hasher, SecretError, open_hasher
+from ayin.takeout import activity
 
 PARSER_VERSION = "google-1"
 BATCH = 2000
@@ -63,6 +64,8 @@ class GoogleResult:
     pair_diffs: Counter = field(default_factory=Counter)  # seconds (HTML - JSON) -> pairs
     overlap_other: int = 0
     keys_seen: int = 0
+    included_records: int = 0  # activity records of the products that can become events
+    unknown_verb: int = 0  # of those, records whose action wording is not recognised
     chrome_total: int = 0
     chrome_seen_in_activity: int = 0
     notes: list[str] = field(default_factory=list)
@@ -82,6 +85,8 @@ class GoogleResult:
             "fallback": dict(self.fallback),
             "skipped": {f"{reason}|{name}": n for (reason, name), n in self.skipped.items()},
             "kept": dict(self.kept),
+            "included_records": self.included_records,
+            "unknown_verb": self.unknown_verb,
             "formats": dict(self.formats),
             "guessed": self.guessed,
             "no_seconds": self.no_seconds,
@@ -130,6 +135,9 @@ class _Builder:
             result.bad_records += 1
             return None
         result.formats[raw.fmt] += 1
+        if raw.kind == readers.ACTIVITY and rules.is_included(raw.product):
+            result.included_records += 1
+            result.unknown_verb += raw.verb is None
         if raw.kind == readers.CHROME:
             decision = rules.Decision(rules.CHROME_VISIT, None, "Chrome")
         else:
@@ -291,6 +299,24 @@ def import_google(
     paths: list[Path],
     policy: times.ZonePolicy,
     *,
+    labels: dict[str, str] | None = None,
+    **options,
+) -> GoogleResult:
+    """Import Takeout zips or folders into one Google account, atomically.
+
+    `labels` is the user's own action wording (see `ayin.google.labels`). The other options
+    are those of `_import_google`. Raises GoogleImportError and changes nothing when the import
+    is refused.
+    """
+    with activity.extra_labels(labels):
+        return _import_google(conn, paths, policy, **options)
+
+
+def _import_google(
+    conn: sqlite3.Connection | None,
+    paths: list[Path],
+    policy: times.ZonePolicy,
+    *,
     account: str | None = None,
     dry_run: bool = False,
     accept_overlap: bool = False,
@@ -298,6 +324,7 @@ def import_google(
     apps: AppRules | None = None,
     max_member_mb: float = export.DEFAULT_MAX_MEMBER_MB,
     identity_hash: str | None = None,
+    accept_unknown_verbs: bool = False,
 ) -> GoogleResult:
     """Import Takeout zips or folders into one Google account, atomically.
 
@@ -321,6 +348,7 @@ def import_google(
             accept_overlap,
             max_member_mb,
             None,
+            accept_unknown_verbs,
         )
     try:
         with conn:
@@ -345,6 +373,7 @@ def import_google(
                 accept_overlap,
                 max_member_mb,
                 chosen.label,
+                accept_unknown_verbs,
             )
     except SecretError as exc:
         raise GoogleImportError(str(exc)) from None
@@ -364,6 +393,7 @@ def _run(
     accept_overlap: bool,
     max_member_mb: float,
     label: str | None,
+    accept_unknown_verbs: bool = False,
 ) -> GoogleResult:
     existing = _Existing(conn, account_id)
     other_keys: set[str] = set()
@@ -465,6 +495,7 @@ def _run(
             "exist under another Google account, so it may be that account's export. "
             "Nothing was imported. If it really is this account, run again with --accept-overlap"
         )
+    _check_verbs(result, accept_unknown_verbs)
     if conn is not None and account_id is not None and label is not None:
         total, matched = chrome_overlap(conn, account_id)
         result.chrome_total, result.chrome_seen_in_activity = total, matched
@@ -474,6 +505,30 @@ def _run(
         )
     _add_notes(result)
     return result
+
+
+UNKNOWN_VERB_SHARE = 0.20
+
+
+def _check_verbs(result: GoogleResult, accepted: bool) -> None:
+    """Refuse (or, in a dry run, warn) when too many records have unrecognised wording."""
+    total, unknown = result.included_records, result.unknown_verb
+    if not total or unknown / total <= UNKNOWN_VERB_SHARE:
+        return
+    share = f"{unknown:,} of {total:,} activity records ({100 * unknown / total:.0f}%)"
+    if result.dry_run:
+        result.warnings.append(
+            f"{share} have an action wording that is not recognised; a real import would "
+            "refuse. See `ayin takeout inspect --show-verbs`, then google_labels.toml"
+        )
+    elif not accepted:
+        raise GoogleImportError(
+            f"{share} have an action wording that is not recognised, so most of them would be "
+            "left out. Nothing was imported. Run `ayin takeout inspect --show-verbs` and add "
+            "the phrases to google_labels.toml, or run again with --accept-unknown-verbs"
+        )
+    else:
+        result.warnings.append(f"{share} have an unrecognised action wording (accepted)")
 
 
 def _offset_text(minutes: int) -> str:

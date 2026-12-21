@@ -11,6 +11,8 @@ from __future__ import annotations
 import hashlib
 import re
 from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -150,14 +152,54 @@ VOCABULARY_TEXT = " ".join(
         "UNKNOWN PRODUCT NAMES not for pasting DUPLICATES and equal on time to the second",
         "action label link match unique without",
         " ".join(ZONES),
+        "VERBS action labels of each product counts only unrecognised no label Ignored",
+        "VERB PHRASES leading words of unrecognised labels seen 20 times or more",
+        "NOT FOR PASTING this report shows wording from your data",
     ]
 )
+
+# --- the user's own wording (google_labels.toml) -------------------------------------------
+
+# the words allowed in the user's file -> the canonical verb they stand for
+EXTRA_VERBS = {
+    "searched": "Searched for",
+    "used": "Used",
+    "visited": "Visited",
+    "watched": "Watched",
+    "viewed": "Viewed",
+    "prompted": "Prompted",
+    "ignore": "Ignored",
+}
+IGNORED = "Ignored"
+
+_extra_pairs: list[tuple[str, str]] = []
+
+
+def _extra_lookup(mapping: dict[str, str]) -> list[tuple[str, str]]:
+    pairs = {}
+    for phrase, word in mapping.items():
+        key = strip_marks(phrase).rstrip(" :.").strip()
+        if key:
+            pairs[key] = EXTRA_VERBS[word]
+    return sorted(pairs.items(), key=lambda p: (-len(p[0]), p[0]))
+
+
+@contextmanager
+def extra_labels(mapping: dict[str, str] | None) -> Iterator[None]:
+    """The user's phrases (phrase -> a key of EXTRA_VERBS) count before the built-in table."""
+    global _extra_pairs
+    previous = _extra_pairs
+    _extra_pairs = _extra_lookup(mapping or {})
+    try:
+        yield
+    finally:
+        _extra_pairs = previous
 
 
 def match_label(text: str) -> str | None:
     """The canonical verb that `text` starts with, or None."""
     key = strip_marks(text).strip(" :.")
-    for variant, name in _LABEL_PAIRS:
+    for variant, name in (*_extra_pairs, *_LABEL_PAIRS):
         if key == variant or key.startswith(variant + " ") or key.startswith(variant + ":"):
             return name
     return None
@@ -171,11 +213,23 @@ def split_label(text: str) -> tuple[str | None, str]:
     """
     words = text.split()
     folded = [strip_marks(w).strip(":.") for w in words]
-    for variant, name in _LABEL_PAIRS:
+    for variant, name in (*_extra_pairs, *_LABEL_PAIRS):
         parts = variant.split()
         if len(parts) <= len(words) and folded[: len(parts)] == parts:
             return name, " ".join(words[len(parts) :])
     return None, text
+
+
+def product_key(header: object, products: object) -> object:
+    """The canonical product of a JSON record, else ("?", the header text) for a count."""
+    candidates = [header] if isinstance(header, str) else []
+    if isinstance(products, list):
+        candidates += [p for p in products if isinstance(p, str)]
+    for candidate in candidates:
+        found = match_product(candidate)
+        if found:
+            return found
+    return ("?", candidates[0][:200] if candidates else "")
 
 
 def match_product(text: str) -> str | None:
@@ -210,10 +264,78 @@ class Bucket:
         self.minutes[day * 1440 + minute] += 1
 
 
+MAX_PHRASES = 20000  # distinct leading phrases remembered
+PHRASE_MIN = 20  # a phrase is printed only when it was seen at least this often
+PHRASE_WORDS = 3
+
+
+@dataclass
+class VerbTally:
+    """Per product: how many records carry each known verb, and how many carry none.
+
+    With `show_phrases`, also the leading 1 to 3 words of every unrecognised label, for the
+    user's own terminal only.
+    """
+
+    show_phrases: bool = False
+    products: Counter = field(default_factory=Counter)  # product key -> records
+    verbs: dict = field(default_factory=dict)  # product key -> Counter(verb name or None)
+    phrases: Counter = field(default_factory=Counter)  # (product key, phrase) -> n
+
+    def add(self, product, verb: str | None, text: str | None) -> None:
+        if product is not None and product not in self.products:
+            if len(self.products) >= MAX_DISTINCT:
+                product = ("?", "")
+        self.products[product] += 1
+        self.verbs.setdefault(product, Counter())[verb] += 1
+        if verb is not None or not self.show_phrases or not text:
+            return
+        words = text.split()
+        if not words:
+            return
+        for n in range(1, min(PHRASE_WORDS, len(words)) + 1):
+            phrase = " ".join(words[:n])
+            key = (product, phrase)
+            if key in self.phrases or len(self.phrases) < MAX_PHRASES:
+                self.phrases[key] += 1
+
+
+def verb_lines(tally: VerbTally) -> tuple[list[str], set[str]]:
+    """The VERBS histogram (counts only) and, with phrases, the VERB PHRASES section."""
+    if not tally.products:
+        return [], set()
+    names = {None: "no product", **_names(tally.products, "product")}
+    lines = ["", "VERBS  action labels of each product, counts only"]
+    ranked = sorted(tally.products.items(), key=lambda kv: (-kv[1], str(names[kv[0]])))
+    for key, total in ranked[:TOP]:
+        counter = tally.verbs[key]
+        parts = [
+            f"{'unrecognised' if verb is None else verb} {_n(n)}"
+            for verb, n in sorted(counter.items(), key=lambda kv: (-kv[1], str(kv[0])))[:12]
+        ]
+        label = names[key]
+        lines.append(f"  {label}  {_n(total)}  " + "  ".join(parts))
+    printed: set[str] = set()
+    if tally.show_phrases:
+        rows = sorted(
+            ((k, c) for k, c in tally.phrases.items() if c >= PHRASE_MIN),
+            key=lambda kv: (-kv[1], kv[0][1]),
+        )
+        lines += ["", f"VERB PHRASES  seen {PHRASE_MIN} times or more  NOT FOR PASTING"]
+        for (key, phrase), count in rows[:100]:
+            printed.add(phrase)
+            label = names.get(key, "other product")
+            lines.append(f"  {label}  {phrase}  {_n(count)}")
+        if not rows:
+            lines.append("  none")
+    return lines, printed
+
+
 @dataclass
 class ActivityStats:
     local_offset: int | None = None  # minutes east of UTC; None: hours as written
     show_products: bool = False  # print unknown product names (for the user's terminal only)
+    verbs: VerbTally = field(default_factory=VerbTally)
     track_keys: bool = False  # keep (time, label, link) keys, to compare two items
     keys: Counter = field(default_factory=Counter)
     no_key: int = 0
@@ -261,6 +383,8 @@ class ActivityStats:
         else:
             known = match_product(product)
             product_key = self._count(self.products, known if known else ("?", product[:200]))
+        product_key_value = product_key
+        self.verbs.add(product_key_value, known_label, label)
         self.dates["one" if len(dates) == 1 else "several" if dates else "none"] += 1
         if not dates:
             return
@@ -424,6 +548,9 @@ def render(stats: ActivityStats) -> tuple[list[str], set[str]]:
     if stats.show_products:
         more, printed = _unknown_names(stats)
         lines += more
+    verbs, shown = verb_lines(stats.verbs)
+    lines += verbs
+    printed = printed | shown
     lines += [
         "",
         "DATE SELECTION  date-shaped texts (with a time) in the first content cell",
