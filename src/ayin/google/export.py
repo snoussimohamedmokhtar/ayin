@@ -56,6 +56,11 @@ class ReadStats:
     no_record_found: int = 0  # HTML files with no repeating record
 
 
+def _is_chrome_history(base: str) -> bool:
+    """Takeout names the file `BrowserHistory.json`; older exports used `History.json`."""
+    return base.replace(" ", "").replace("_", "") in ("history.json", "browserhistory.json")
+
+
 def _kind_of(member_name: str, extension: str) -> tuple[str | None, bool]:
     """(ACTIVITY, CHROME or None, whether the folder is one that is never opened)."""
     parts = products.top_level_parts(member_name)
@@ -67,7 +72,7 @@ def _kind_of(member_name: str, extension: str) -> tuple[str | None, bool]:
         return readers.ACTIVITY, False
     if product == products.YOUTUBE and item == products.HISTORY:
         return readers.ACTIVITY, False
-    if product == products.CHROME and extension == "json" and base == "history.json":
+    if product == products.CHROME and extension == "json" and _is_chrome_history(base):
         return readers.CHROME, False
     return None, False
 

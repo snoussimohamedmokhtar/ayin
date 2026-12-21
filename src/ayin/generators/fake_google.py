@@ -7,7 +7,8 @@ prompts, app names, links), except the domains of visited pages, which are kept 
 program and are therefore plain invented names.
 
 Layout follows the real Takeout: `Takeout/My Activity/<product>/MyActivity.json|html`,
-`Takeout/YouTube and YouTube Music/history/watch-history.json|html`, `Takeout/Chrome/History.json`.
+`Takeout/YouTube and YouTube Music/history/watch-history.json|html`,
+`Takeout/Chrome/BrowserHistory.json`.
 Planted on purpose: Ads, Maps and Gmail records, location fields, unknown verbs and products,
 Gemini prompts, YouTube ads, the same YouTube events in two files, apps in "Used".
 """
@@ -263,7 +264,7 @@ def write_json(
     for path, items in _files_for(truth.items, names).items():
         members[f"Takeout/{path}.json"] = json.dumps([_json_record(i, language) for i in items])
     if chrome:
-        members["Takeout/Chrome/History.json"] = json.dumps(
+        members["Takeout/Chrome/BrowserHistory.json"] = json.dumps(
             {
                 "Browser History": [
                     {

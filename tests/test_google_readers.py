@@ -429,3 +429,39 @@ def test_extra_nesting_layers_and_class_variants(tmp_path):
                 target.writestr(info.filename, text)
 
     assert comparable(read(wrapped)[0]) == comparable(read(tmp_path / "j")[0])
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("BrowserHistory.json", 2),
+        ("History.json", 2),
+        ("Browser History.json", 2),
+        ("browserhistory.JSON", 2),
+        ("Bookmarks.json", 0),
+        ("SyncData.json", 0),
+    ],
+)
+def test_chrome_history_file_name_variants(tmp_path, name, expected):
+    doc = {"Browser History": [{"url": f"https://x.example/{n}", "time_usec": 1_790_000_000_000_000}
+                               for n in range(2)]}
+    records, _ = read(zipped(tmp_path, {f"Takeout/Chrome/{name}": doc}))
+
+    assert len([r for r in records if r.kind == readers.CHROME]) == expected
+
+
+def test_account_and_other_identity_folders_are_never_opened(tmp_path):
+    doc = [{"header": "Search", "title": "Searched for ZZsecret", "time": "2026-01-02T03:04:05Z"}]
+    path = zipped(
+        tmp_path,
+        {
+            "Takeout/Google Account/ZZ.SubscriberInfo.json": {"ip": "ZZ10.0.0.1"},
+            "Takeout/Google Account/Activity Log.json": doc,
+            "Takeout/Access Log Activity/Activities - A list of Google services accessed.json": doc,
+            "Takeout/Profile/Profile.json": {"emails": [{"value": "ZZ@example.test"}]},
+        },
+    )
+    records, stats = read(path)
+
+    assert records == []
+    assert sum(stats.files_read.values()) == 0
