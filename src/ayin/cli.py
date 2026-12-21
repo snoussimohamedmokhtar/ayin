@@ -61,6 +61,12 @@ from ayin.social.mapping import (
     local_offset_text,
     settings_username,
 )
+from ayin.takeout.archive import TakeoutError
+from ayin.takeout.inspect import (
+    DEFAULT_MAX_MEMBER_MB,
+    DEFAULT_MAX_RECORDS,
+    inspect_takeout,
+)
 
 MAX_ERROR_LINES = 20
 EXIT_FAILURE = 1
@@ -400,6 +406,20 @@ def cmd_inspect(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_takeout_inspect(args: argparse.Namespace) -> int:
+    try:
+        report = inspect_takeout(
+            args.paths,
+            show_keys=args.show_keys,
+            max_records=args.max_records,
+            max_member_mb=args.max_member_mb,
+        )
+    except TakeoutError as exc:
+        raise CliError(str(exc)) from None
+    print(report)
+    return 0
+
+
 def cmd_social_import(args: argparse.Namespace) -> int:
     try:
         mapping = load_mapping(args.platform)
@@ -655,6 +675,22 @@ def build_parser() -> argparse.ArgumentParser:
     p = wsub.add_parser("stats", help="counts per log and type, date range, unmapped events")
     p.add_argument("--limit", type=int, default=15, metavar="N")
     p.set_defaults(func=cmd_winlog_stats)
+
+    takeout = sub.add_parser("takeout", help="Google Takeout archives")
+    tsub = takeout.add_subparsers(dest="takeout_command", required=True, metavar="ACTION")
+    p = tsub.add_parser(
+        "inspect",
+        help="structure of Takeout zips: products, file counts, field types (never values)",
+    )
+    p.add_argument("paths", nargs="+", type=Path, metavar="FOLDER_OR_ZIP")
+    p.add_argument(
+        "--show-keys",
+        action="store_true",
+        help="also print field names that are not on the known list (they may hold names)",
+    )
+    p.add_argument("--max-records", type=int, default=DEFAULT_MAX_RECORDS)
+    p.add_argument("--max-member-mb", type=float, default=DEFAULT_MAX_MEMBER_MB)
+    p.set_defaults(func=cmd_takeout_inspect)
 
     social = sub.add_parser("social", help="social-media exports (TikTok)")
     ssub = social.add_subparsers(dest="social_command", required=True, metavar="ACTION")

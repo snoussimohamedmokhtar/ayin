@@ -243,6 +243,7 @@ insight ID that can be passed to `accept` or `dismiss`.
 | `inspect FILE [--hide-keys]` | Structure of a JSON/JSONL/ZIP export: paths, types, counts, shape hints. Never prints values. |
 | `social import FILE [--platform NAME]` | Import a social-media export (.json or .zip) with keyed hashes; reports time-zone calibration. |
 | `social stats` | Per stream: records, span, active days, hour histogram, sent/received. No values. |
+| `takeout inspect PATH... [--show-keys] [--max-records N] [--max-member-mb MB]` | Structure of Google Takeout zips (folder or files, multi-part): products, file counts by type, JSON/CSV structure, which items are HTML-only. No data folder needed; writes nothing; never prints values or file names. |
 | `checkin [--mood 1-5] [--energy 1-5] [--date DATE]` | Record a daily check-in (asks for what is missing); prints only progress. |
 | `analyze [--as-of DATE]` | Run all analyzers (bank, system, social, check-ins) and save insights. |
 | `report [--month YYYY-MM]` | Print the monthly report. |
@@ -455,6 +456,18 @@ from 05:00 to 05:00; a day with no data, or only partly inside an export, is mis
   within-weeks note is the check for that. On fake data with independent check-ins the
   false-positive rate across the whole set of pairs stays near 5%, as designed.
 
+### Google Takeout inspection
+
+`ayin takeout inspect PATH...` reads Takeout zips (a folder, or the files; parts `-001`,
+`-002`, ... are grouped and gaps reported) without extracting them and with bounded memory.
+Only the YouTube, Chrome, My Activity and Fit members are opened (JSON streamed record by
+record, CSV row by row); everything else is counted by extension and size. Product folders
+print only from a fixed list (any other name is "other", also for translated folder names it
+does not know). Field names print only if they are Google's own; others show as `<key N>`
+unless `--show-keys` is given. It lists items that exist only as HTML and need a JSON
+re-export. A stricter guard than `ayin inspect` refuses to print any word that is not part of
+the tool's own vocabulary, short words included. It needs no data folder and writes nothing.
+
 ---
 
 ## 7. Privacy and Security Model
@@ -480,7 +493,7 @@ from 05:00 to 05:00; a day with no data, or only partly inside an export, is mis
 
 ## 8. Testing and Quality
 
-- **877 automated tests**, linted with ruff, sockets disabled during tests.
+- **980 automated tests**, linted with ruff, sockets disabled during tests.
 - **Ground-truth testing.** A synthetic 12-month dataset contains planted
   patterns, and tests assert that each one is detected and that normal months
   produce no false alarms.
