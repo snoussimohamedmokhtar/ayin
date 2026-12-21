@@ -48,11 +48,23 @@ FOLDER_OF = {
     "Gemini": "Gemini Apps",
     "Ads": "Ads",
     "Unknown": "ZZ Folder",
+    "Analytics": "Google Analytics",
+    "Images": "Images",
+    "AIMode": "AI Mode",
+    "Help": "Help",
 }
 PRODUCT_NAME = {
     **{key: value[1] for key, value in html_gen.PRODUCT_TEXT.items()},
     "Gemini": {"english": "Gemini Apps", "french": "Applications Gemini", "arabic": "Gemini Apps"},
     "Unknown": {"english": "ZZProduct", "french": "ZZProduct", "arabic": "ZZProduct"},
+    "Analytics": {
+        "english": "Google Analytics",
+        "french": "Google Analytics",
+        "arabic": "تحليلات Google",
+    },
+    "Images": {"english": "Images", "french": "Images", "arabic": "الصور"},
+    "AIMode": {"english": "AI Mode", "french": "Mode IA", "arabic": "وضع الذكاء الاصطناعي"},
+    "Help": {"english": "Help", "french": "Aide", "arabic": "المساعدة"},
 }
 VERB_TEXT = {
     **{key: value[1] for key, value in html_gen.VERBS.items()},
@@ -99,10 +111,15 @@ EVENT_OF = {
     ("Play", "use"): "app_use",
     ("Android", "use"): "app_use",
     ("Gemini", "prompt"): "ai_prompt",
+    ("Analytics", "visit"): "site_activity",
+    ("Images", "search"): "search",
+    ("AIMode", "prompt"): "ai_prompt",
 }
 
 
-def make_items(seed: int, count: int, days: int, start: datetime = BASE) -> list[Item]:
+def make_items(
+    seed: int, count: int, days: int, start: datetime = BASE, extras: bool = False
+) -> list[Item]:
     """`count` events of every kind, all different, on `days` days (seconds are not zero)."""
     rng = random.Random(seed)
     items: list[Item] = []
@@ -174,6 +191,24 @@ def make_items(seed: int, count: int, days: int, start: datetime = BASE) -> list
         items.append(Item("Gmail", "search", f"ZZmail {seed} {n}", None, None, when()))
         items.append(Item("Search", "unknown", f"ZZother {seed} {n}", None, None, when()))
         items.append(Item("Unknown", "use", f"ZZthing {seed} {n}", None, None, when()))
+    if extras:
+        for n in range(count):
+            items.append(
+                Item(
+                    "Analytics",
+                    "visit",
+                    f"ZZsite page {seed} {n}",
+                    f"https://my-site.example/ZZpage{seed}{n}",
+                    None,
+                    when(),
+                )
+            )
+            items.append(Item("Images", "search", f"ZZimage query {seed} {n}", None, None, when()))
+            items.append(Item("Images", "view", f"ZZimage seen {seed} {n}", None, None, when()))
+            items.append(
+                Item("AIMode", "prompt", f"ZZaimode secret {seed} {n}", None, None, when())
+            )
+            items.append(Item("Help", "use", f"ZZhelp {seed} {n}", None, None, when()))
     return items
 
 
@@ -186,7 +221,7 @@ def _truth_for(items: list[Item], chrome: list[tuple[str, datetime]]) -> GoogleT
             truth.not_opened += 1  # their folders are never opened
         elif item.ads:
             truth.skipped["ads"] += 2  # in My Activity and in the YouTube history file
-        elif item.product == "Ads":
+        elif item.product in ("Ads", "Help"):
             truth.skipped["excluded product"] += 1
         elif item.product == "Unknown":
             truth.skipped["unknown product"] += 1
@@ -245,10 +280,7 @@ def _files_for(items: list[Item], names: dict[str, str]) -> dict[str, list[Item]
     files: dict[str, list[Item]] = {}
     for item in items:
         folder = FOLDER_OF[item.product]
-        if item.product in ("Gemini", "Ads", "Unknown"):
-            path = f"{names['activity']}/{folder}/MyActivity"
-        else:
-            path = f"{names['activity']}/{folder}/MyActivity"
+        path = f"{names['activity']}/{folder}/MyActivity"
         files.setdefault(path, []).append(item)
         if item.product == "YouTube":
             kind = "watch-history" if item.verb == "watch" else "search-history"
@@ -363,9 +395,10 @@ def build(
     chrome_count: int = 0,
     narrow_space: bool = False,
     items: list[Item] | None = None,
+    extras: bool = False,
 ) -> GoogleTruth:
     """Write one fake export (a zip) of `fmt` ("json" or "html") and return the truth."""
-    items = items if items is not None else make_items(seed, count, days)
+    items = items if items is not None else make_items(seed, count, days, extras=extras)
     chrome = chrome_visits(seed, chrome_count, days, items) if chrome_count else []
     truth = _truth_for(items, chrome)
     if fmt == "json":

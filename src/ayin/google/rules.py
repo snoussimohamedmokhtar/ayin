@@ -17,10 +17,18 @@ YOUTUBE_WATCH = "youtube_watch"
 YOUTUBE_SEARCH = "youtube_search"
 AI_PROMPT = "ai_prompt"
 CHROME_VISIT = "chrome_visit"
-EVENT_TYPES = (SEARCH, VISIT, APP_USE, YOUTUBE_WATCH, YOUTUBE_SEARCH, AI_PROMPT, CHROME_VISIT)
+SITE_ACTIVITY = "site_activity"
+EVENT_TYPES = (
+    SEARCH, VISIT, APP_USE, YOUTUBE_WATCH, YOUTUBE_SEARCH, AI_PROMPT, CHROME_VISIT, SITE_ACTIVITY,
+)
+
+# Streams that stay out of any combined cross-source feature until they are validated.
+EXCLUDED_FROM_COMBINED = frozenset({SITE_ACTIVITY})
 
 # Products that are left out for privacy: the location rule, mail, photos, files, audio.
-EXCLUDED_PRODUCTS = frozenset({"Ads", "Maps", "Gmail", "Photos", "Drive", "Google Assistant"})
+EXCLUDED_PRODUCTS = frozenset(
+    {"Ads", "Maps", "Gmail", "Photos", "Drive", "Google Assistant", "Help"}
+)
 # The folders below My Activity that are not even opened.
 EXCLUDED_ITEMS = frozenset({"Maps", "Gmail", "Photos", "Assistant"})
 
@@ -33,7 +41,15 @@ RULES: dict[tuple[str, str], str] = {
     ("YouTube", "Searched for"): YOUTUBE_SEARCH,
     ("Google Play Store", "Used"): APP_USE,
     ("Android", "Used"): APP_USE,
+    # Images keeps only searches; its other verbs (viewed, visited ...) are left out.
+    ("Images", "Searched for"): SEARCH,
+    # Pages of the user's own sites seen by Google Analytics: a stream of its own.
+    ("Google Analytics", "Visited"): SITE_ACTIVITY,
+    ("Google Analytics", "Viewed"): SITE_ACTIVITY,
+    ("Google Analytics", "Used"): SITE_ACTIVITY,
+    ("Google Analytics", "Opened"): SITE_ACTIVITY,
 }
+AI_MODE = "AI Mode"
 GEMINI = "Gemini Apps"
 GEMINI_VERBS = frozenset({"Prompted", "Asked", "Used", "Said", "Sent"})
 
@@ -76,8 +92,8 @@ def classify(product: str | None, verb: str | None, from_ads: bool = False) -> D
         return Decision(None, EXCLUDED, product)
     if from_ads:
         return Decision(None, ADS, product)
-    if product == GEMINI:
-        if verb in GEMINI_VERBS:
+    if product in (GEMINI, AI_MODE):
+        if verb in GEMINI_VERBS or (product == AI_MODE and verb == "Searched for"):
             return Decision(AI_PROMPT, None, product)
         return Decision(None, OTHER_VERB, product)
     known_product = any(p == product for p, _ in RULES)

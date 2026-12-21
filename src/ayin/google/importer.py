@@ -56,6 +56,7 @@ class GoogleResult:
     duplicates: Counter = field(default_factory=Counter)  # same key already stored or seen
     fallback: Counter = field(default_factory=Counter)  # other format, within 2 seconds
     skipped: Counter = field(default_factory=Counter)  # (reason, product name) -> records
+    kept: Counter = field(default_factory=Counter)  # product name -> records that became events
     formats: Counter = field(default_factory=Counter)  # "json"/"html" -> records read
     guessed: int = 0  # HTML times with no zone, read in the local offset
     no_seconds: int = 0  # HTML times without seconds
@@ -80,6 +81,7 @@ class GoogleResult:
             "duplicates": dict(self.duplicates),
             "fallback": dict(self.fallback),
             "skipped": {f"{reason}|{name}": n for (reason, name), n in self.skipped.items()},
+            "kept": dict(self.kept),
             "formats": dict(self.formats),
             "guessed": self.guessed,
             "no_seconds": self.no_seconds,
@@ -139,7 +141,10 @@ class _Builder:
             reason = raw.how if raw.how in (times.AMBIGUOUS_ZONE, times.UNKNOWN_ORDER) else NO_TIME
             self._skip(reason, decision.product)
             return None
-        return self._event(decision.event_type, raw)
+        event = self._event(decision.event_type, raw)
+        if event is not None:
+            self.result.kept[decision.product or SKIP_OTHER] += 1
+        return event
 
     def _hash(self, kind: str, value: str) -> str:
         return self.hasher.digest(f"google:{kind}", value)
@@ -180,6 +185,15 @@ class _Builder:
                 meta["title"] = self._hash("title", urls.normalise_text(raw.title))
             if raw.channel:
                 meta["channel"] = self._hash("channel", urls.normalise_text(raw.channel))
+        elif event_type == rules.SITE_ACTIVITY:
+            normal = urls.normalise_url(raw.url or "")
+            if normal is not None:
+                target = self._hash("url", normal)
+            elif raw.title.strip():
+                target = self._hash("title", urls.normalise_text(raw.title))
+            else:
+                return self._no_target(raw)
+            meta["stream"] = "site_activity"  # no domain, no title: only the hashed target
         elif event_type == rules.APP_USE:
             name = raw.title.strip()
             if not name:

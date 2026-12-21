@@ -45,6 +45,16 @@ def render_result(result: GoogleResult, local_offset: str) -> list[str]:
         for reason in (*rules.REASONS, *sorted(set(by_reason) - set(rules.REASONS))):
             if reason in by_reason:
                 lines.append(f"  left out, {reason}: {_pairs(by_reason[reason])}")
+    left: Counter = Counter()
+    for (_, product), count in result.skipped.items():
+        left[product] += count
+    names = sorted(set(result.kept) | set(left))
+    if names:
+        lines.append("  by product (kept / left out):")
+        lines += [
+            f"    {name}: {_n(result.kept.get(name, 0))} / {_n(left.get(name, 0))}"
+            for name in names
+        ]
     for problem in (
         (stats.files_unreadable, "files could not be read"),
         (stats.files_too_large, "files too large"),
