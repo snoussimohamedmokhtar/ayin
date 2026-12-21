@@ -124,6 +124,7 @@ tests/                   unit and end-to-end tests
 
 | Table | Purpose |
 |---|---|
+| `accounts` | One row per account of a person on a platform: label chosen by the user, platform, keyed hash of the identity found in the export (never the identity itself). |
 | `events` | Unified timeline. Every record from every source, in one shape. |
 | `import_batches` | One row per imported file (hash, profile, parser version). |
 | `entities` | Things in the user's world: merchants, counterparties, accounts. |
@@ -142,6 +143,10 @@ Notable columns in `events`:
 - Windows log events use `source='winlog'`, `ts_precision='second'` and a type from
   the event-id mapping (`boot`, `shutdown`, `app_crash`, ..., or `other`).
 - `dedup_key`, `source_file`, `source_line`, `import_batch_id` for provenance.
+- `account_id`: the account the event belongs to. Dedup is unique per (source, account, dedup_key).
+
+The database carries a schema version (`PRAGMA user_version`, currently 1). Opening an older
+database migrates it once (see 6.11).
 
 ---
 
@@ -213,7 +218,7 @@ data grows.
 
 `analyze` saves findings as insights keyed by fingerprint. Re-running refreshes
 numbers and `last_seen` but never changes the user's `status` or `note`, so a
-dismissed insight stays dismissed. Evidence is stored as `(source, dedup_key)`
+dismissed insight stays dismissed. Evidence is stored as `(source, account, dedup_key)`
 pairs rather than auto-incremented event IDs, so insights survive a rebuild of
 the event table. A test imports files in reverse order into a fresh database and
 verifies identical fingerprints and a byte-identical report. A failed run saves
@@ -235,18 +240,19 @@ insight ID that can be passed to `accept` or `dismiss`.
 
 | Command | Purpose |
 |---|---|
-| `import FILE... --profile NAME` | Import statements. |
+| `import FILE... --profile NAME [--account LABEL]` | Import statements. |
 | `link` | Match transactions to entities; show conflicts. Also re-applies the Windows event mapping and links crashing applications. |
 | `unmatched` | List unrecognized descriptions. |
-| `winlog import FILE...` | Import Windows log exports (JSON Lines). |
+| `winlog import FILE... [--account LABEL]` | Import Windows log exports (JSON Lines). |
 | `winlog stats [--limit N]` | Events per log with earliest and latest time, counts per type, most common unmapped events. |
 | `inspect FILE [--hide-keys]` | Structure of a JSON/JSONL/ZIP export: paths, types, counts, shape hints. Never prints values. |
-| `social import FILE [--platform NAME]` | Import a social-media export (.json or .zip) with keyed hashes; reports time-zone calibration. |
+| `social import FILE [--platform NAME] [--account LABEL] [--accept-new-identity]` | Import a social-media export (.json or .zip) with keyed hashes; reports time-zone calibration. |
 | `social stats` | Per stream: records, span, active days, hour histogram, sent/received. No values. |
 | `takeout inspect PATH... [--show-keys] [--max-records N] [--max-member-mb MB]` | Structure of Google Takeout zips (folder or files, multi-part): products, file counts by type, JSON/CSV structure, which items are HTML-only. No data folder needed; writes nothing; never prints values or file names. |
 | `checkin [--mood 1-5] [--energy 1-5] [--date DATE]` | Record a daily check-in (asks for what is missing); prints only progress. |
 | `analyze [--as-of DATE]` | Run all analyzers (bank, system, social, check-ins) and save insights. |
-| `report [--month YYYY-MM]` | Print the monthly report. |
+| `accounts` | List accounts: label, platform, event count, days, whether an identity is stored, DMs with your own accounts. |
+| `report [--month YYYY-MM] [--by-account]` | Print the monthly report (all accounts together; `--by-account` adds one block per account). |
 | `insights list / accept / dismiss` | Review insights (git-style ID prefixes). |
 | `insights export / import FILE` | Back up review decisions and check-ins (never inside the repo). |
 
@@ -456,6 +462,37 @@ from 05:00 to 05:00; a day with no data, or only partly inside an export, is mis
   within-weeks note is the check for that. On fake data with independent check-ins the
   false-positive rate across the whole set of pairs stays near 5%, as designed.
 
+### 6.11 Several accounts per platform
+
+A person can have two TikToks or two Google accounts. Every event belongs to an account
+(`accounts` table); imports take `--account LABEL` (a new label creates the account; the label
+is optional while the platform has exactly one account, and the first import creates
+`<platform>-main`). Bank files and Windows logs get accounts too (`bank-main`, `windows-main`)
+but have no identity to check.
+
+- **Identity.** For social exports the identity is a keyed hash of the profile user name.
+  The user name is compared in memory and never stored; labels are never printed next to
+  identities. An export whose identity differs from the label's stored one, or that already
+  belongs to another label, is refused with a fixed sentence. An account that has events but no
+  stored identity (for example after the migration) accepts its first identity only from an
+  export that shares records with those events; zero overlap is refused unless
+  `--accept-new-identity` is given.
+- **Analysis.** Every analyzer, the check-in features and the report use all accounts together
+  by default, and the combined findings are byte-for-byte what they were with one account
+  (a test compares fingerprints and payloads with golden values taken before accounts existed).
+  For platforms with two or more accounts, each analyzer also runs per account (findings
+  carry the account label, which is part of their fingerprint); `ayin report --by-account` shows them.
+  Check-in correlations stay combined.
+- **Own accounts.** A direct-message conversation records a keyed hash of its single other
+  party. When that party is one of your own accounts, the messages are left out of the combined
+  direct-message analysis (and counted in it) and kept in the per-account view.
+- **Migration.** A version 0 database is upgraded when first opened: the file is copied with
+  SQLite's backup API (`ayin.db.bak-v0`), the events table is rebuilt in one transaction, and
+  `integrity_check`, `foreign_key_check` and the row counts of events, entities, links, insights
+  and evidence must match before it commits; any difference rolls everything back. Existing
+  events go to `<platform>-main` accounts; the TikTok account gets its identity at the next
+  import of the same export.
+
 ### Google Takeout inspection
 
 `ayin takeout inspect PATH...` reads Takeout zips (a folder, or the files; parts `-001`,
@@ -493,7 +530,7 @@ the tool's own vocabulary, short words included. It needs no data folder and wri
 
 ## 8. Testing and Quality
 
-- **980 automated tests**, linted with ruff, sockets disabled during tests.
+- **1031 automated tests**, linted with ruff, sockets disabled during tests.
 - **Ground-truth testing.** A synthetic 12-month dataset contains planted
   patterns, and tests assert that each one is detected and that normal months
   produce no false alarms.
@@ -530,7 +567,7 @@ lists six assumptions.
 | Content-based dedup keys | Overlapping statements merge cleanly; identical same-day purchases are preserved. |
 | `ts_utc` for sorting, local `ts` for analysis | Correct ordering across offsets; correct month and weekday logic. |
 | Fingerprint from identity, not numbers | Dismissals and notes persist as data grows. |
-| Evidence by `(source, dedup_key)` | Survives database rebuilds, unlike auto-increment IDs. |
+| Evidence by `(source, account, dedup_key)` | Survives database rebuilds, unlike auto-increment IDs. |
 | Median and MAD instead of mean and standard deviation | One large purchase cannot hide itself by inflating the average. |
 | Rules before AI for entity resolution | Fast, exact, debuggable; the model handles only the leftovers, with results cached and labeled. |
 | Pure analyzers with explicit `as_of` | Deterministic and testable without a database or clock. |
