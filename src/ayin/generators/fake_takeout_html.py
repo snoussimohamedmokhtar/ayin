@@ -12,8 +12,9 @@ from __future__ import annotations
 
 import random
 import zipfile
+from collections import Counter
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from pathlib import Path
 
 START = datetime(2026, 3, 20, 7, 0, 0)  # the clocks change on 2026-03-29 in the CET zone
@@ -86,6 +87,7 @@ FOLDERS = {
         "history": "historique",
     },
 }
+OVERLAP_LABELS = ("My Activity YouTube", "YouTube history watch")
 # (folder under My Activity, action key, label used in the truth)
 ITEMS = (
     ("Search", "search", "My Activity Search"),
@@ -109,6 +111,8 @@ class HtmlTruth:
     hours: dict[str, list[int]] = field(default_factory=dict)  # item -> 24 counts, local time
     days: dict[str, tuple[str, str, int]] = field(default_factory=dict)  # first, last, active
     skipped_zone: dict[str, int] = field(default_factory=dict)
+    local_minutes: dict[str, Counter] = field(default_factory=dict)  # item -> minute -> records
+    overlap: int = 0
     files: int = 0
     root: Path | None = None
     zips: list[Path] = field(default_factory=list)
@@ -209,6 +213,10 @@ def page(
     several_dates: int,
     caption_dates: bool,
     local_offset: int,
+    overlap: int,
+    batch_clusters: int,
+    batch_size: int,
+    batch_hours: tuple[int, ...],
 ) -> str:
     chunks = []
     days_seen = set()
@@ -216,11 +224,19 @@ def page(
     products: dict[str, int] = {}
     dates = {"one": 0, "several": 0, "none": 0}
     hours = [0] * 24
+    minutes: Counter = Counter()
     active: set = set()
     skipped = 0
     unknown_seen = 0
     for n in range(count):
         moment = START + timedelta(days=rng.randrange(days), minutes=rng.randrange(1440))
+        if overlap and label in OVERLAP_LABELS and n < overlap:
+            other = random.Random(900 + n)
+            moment = START + timedelta(days=other.randrange(days), seconds=other.randrange(86400))
+        elif n < batch_clusters * batch_size:
+            group = n // batch_size  # a batch: many records in one exact minute
+            hour = batch_hours[group % len(batch_hours)]
+            moment = datetime.combine(START.date() + timedelta(days=group), time(hour, 7, n % 60))
         form = zone_form if zone_form != "mixed" else ("abbrev", "offset", "none")[n % 3]
         zone = _zone(moment, form, language)
         verb = action_key
@@ -239,7 +255,7 @@ def page(
         if mixed_products:
             key = OTHER_CYCLE[n % len(OTHER_CYCLE)]
         if key == "unknown":
-            product_text, product_name = f"ZZProduct{n % 2}", "unknown"
+            product_text, product_name = f"ZZProduct{n // 6 % 2}", "unknown"
         else:
             product_name, product_text = PRODUCT_TEXT[key][0], PRODUCT_TEXT[key][1][language]
         products[product_name] = products.get(product_name, 0) + 1
@@ -265,6 +281,7 @@ def page(
                 if form == "none":
                     local = moment
                 hours[local.hour] += 1
+                minutes[(local - datetime(2000, 1, 1)) // timedelta(minutes=1)] += 1
                 active.add(local.date())
         if n < unrecognised:
             dates["none"] += 1
@@ -286,6 +303,7 @@ def page(
     truth.products[label] = products
     truth.dates[label] = dates
     truth.hours[label] = hours
+    truth.local_minutes[label] = minutes
     truth.skipped_zone[label] = skipped
     if active:
         truth.days[label] = (min(active).isoformat(), max(active).isoformat(), len(active))
@@ -327,6 +345,10 @@ def build(
     several_dates: int = 0,
     caption_dates: bool = False,
     local_offset: int = 60,
+    overlap: int = 0,
+    batch_clusters: int = 0,
+    batch_size: int = 8,
+    batch_hours: tuple[int, ...] = (4, 10, 16, 22),
     seed: int = 5,
 ) -> HtmlTruth:
     """Write an HTML Takeout into `out_dir`: one zip, or (with `as_folder`) an extracted tree."""
@@ -351,7 +373,12 @@ def build(
         "several_dates": several_dates,
         "caption_dates": caption_dates,
         "local_offset": local_offset,
+        "overlap": overlap,
+        "batch_clusters": batch_clusters,
+        "batch_size": batch_size,
+        "batch_hours": batch_hours,
     }
+    truth.overlap = overlap
     for folder, action, label in ITEMS:
         files[f"Takeout/{names['activity']}/{folder}/MyActivity.html"] = page(
             folder, action, count, rng, label=label, mixed_products=False, **options

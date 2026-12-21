@@ -454,6 +454,7 @@ def cmd_takeout_inspect(args: argparse.Namespace) -> int:
             max_records=args.max_records,
             max_member_mb=args.max_member_mb,
             local_offset=_takeout_local_offset(args.local_offset),
+            show_products=args.show_products,
         )
     except TakeoutError as exc:
         raise CliError(str(exc)) from None
@@ -772,6 +773,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--max-records", type=int, default=DEFAULT_MAX_RECORDS)
     p.add_argument("--max-member-mb", type=float, default=DEFAULT_MAX_MEMBER_MB)
+    p.add_argument(
+        "--show-products",
+        action="store_true",
+        help="also print product names from caption cells that are not on the known list, "
+        "with counts (for your own terminal; the output is not for pasting)",
+    )
     p.add_argument(
         "--local-offset",
         metavar="+HH:MM",

@@ -8,6 +8,7 @@ hour of the day, the active days and the first and last day.
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections import Counter
 from dataclasses import dataclass, field
@@ -138,6 +139,9 @@ VOCABULARY_TEXT = " ".join(
         "converted zone ambiguous or unknown order of day month all items item other",
         "ACTIVITY CONTENT CELL LABELS PRODUCTS TIMESTAMPS SCOPE",
         "by action each chosen index counted named",
+        "CLUSTERS DISTINCT MINUTES PER MINUTE SHARING A MINUTE WITH 5 OR MORE OTHERS LARGEST",
+        "UNKNOWN PRODUCT NAMES not for pasting DUPLICATES and equal on time to the second",
+        "action label link match unique without",
         " ".join(ZONES),
     ]
 )
@@ -169,19 +173,28 @@ def parse_offset(text: str) -> int:
     return -minutes if found.group(1) == "-" else minutes
 
 
+CLUSTER_MIN = 6  # a record shares its minute with 5 or more others when its minute has 6
+
+
 @dataclass
 class Bucket:
     hours: list[int] = field(default_factory=lambda: [0] * 24)
     days: set = field(default_factory=set)
+    minutes: Counter = field(default_factory=Counter)  # local minute (day * 1440 + minute) -> n
 
-    def add(self, day: int, hour: int) -> None:
-        self.hours[hour] += 1
+    def add(self, day: int, minute: int) -> None:
+        self.hours[minute // 60] += 1
         self.days.add(day)
+        self.minutes[day * 1440 + minute] += 1
 
 
 @dataclass
 class ActivityStats:
     local_offset: int | None = None  # minutes east of UTC; None: hours as written
+    show_products: bool = False  # print unknown product names (for the user's terminal only)
+    track_keys: bool = False  # keep (time, label, link) keys, to compare two items
+    keys: Counter = field(default_factory=Counter)
+    no_key: int = 0
     records: int = 0
     no_cell: int = 0
     no_label: int = 0
@@ -203,16 +216,23 @@ class ActivityStats:
         return key
 
     def add_record(
-        self, *, label: str | None, product: str | None, dates: list[DateShape], has_cell: bool
+        self,
+        *,
+        label: str | None,
+        product: str | None,
+        dates: list[DateShape],
+        has_cell: bool,
+        link: str | None = None,
     ) -> None:
         self.records += 1
         if not has_cell:
             self.no_cell += 1
+        known_label = None
         if label is None:
             self.no_label += 1
         else:
-            known = match_label(label)
-            self._count(self.labels, known if known else ("?", label[:200]))
+            known_label = match_label(label)
+            self._count(self.labels, known_label if known_label else ("?", label[:200]))
         if product is None:
             self.no_product += 1
             product_key = None
@@ -222,6 +242,8 @@ class ActivityStats:
         self.dates["one" if len(dates) == 1 else "several" if dates else "none"] += 1
         if not dates:
             return
+        if self.track_keys:
+            self._key(dates[-1], known_label or label or "", link or "")
         moment = self._local(dates[-1])
         if moment is None:
             return
@@ -233,8 +255,20 @@ class ActivityStats:
             if bucket is not None:
                 bucket.add(*moment)
 
+    def _key(self, shape: DateShape, label: str, link: str) -> None:
+        """Time to the second (UTC when the zone is explicit), action label and hashed link."""
+        if shape.minute is None or shape.day is None or shape.second is None:
+            self.no_key += 1
+            return
+        seconds = shape.day * 86400 + shape.minute * 60 + shape.second
+        seconds -= (shape.offset or 0) * 60
+        text = f"{seconds}\x1f{label}\x1f{link}"
+        self.keys[
+            int.from_bytes(hashlib.blake2b(text.encode(), digest_size=8).digest(), "big")
+        ] += 1
+
     def _local(self, shape: DateShape) -> tuple[int, int] | None:
-        """(day ordinal, hour) in local time, or None with the reason counted."""
+        """(day ordinal, minute of the local day), or None with the reason counted."""
         if shape.minute is None:
             return None
         if shape.day is None:
@@ -249,7 +283,7 @@ class ActivityStats:
         else:
             self.skipped_zone += 1
             return None
-        return minute // 1440, minute % 1440 // 60
+        return minute // 1440, minute % 1440
 
 
 # --- rendering ------------------------------------------------------------------------------
@@ -293,12 +327,67 @@ def _bucket_lines(scope: str, bucket: Bucket) -> list[str]:
     for start in range(0, 24, 6):
         counts = "  ".join(_n(c) for c in bucket.hours[start : start + 6])
         lines.append(f"  HOUR {start:02d}-{start + 5:02d}  {counts}")
+    return [*lines, *_cluster_lines(scope, bucket)]
+
+
+def cluster_numbers(bucket: Bucket) -> tuple[int, int, list[float], float, list[int]]:
+    """(records, distinct minutes, records per distinct minute for each hour, share of records
+    whose minute holds CLUSTER_MIN or more, the five largest minutes)."""
+    records = sum(bucket.minutes.values())
+    per_hour_records = [0] * 24
+    per_hour_minutes = [0] * 24
+    shared = 0
+    for minute, count in bucket.minutes.items():
+        hour = minute % 1440 // 60
+        per_hour_records[hour] += count
+        per_hour_minutes[hour] += 1
+        if count >= CLUSTER_MIN:
+            shared += count
+    ratios = [r / m if m else 0.0 for r, m in zip(per_hour_records, per_hour_minutes, strict=True)]
+    largest = sorted(bucket.minutes.values(), reverse=True)[:5]
+    return records, len(bucket.minutes), ratios, shared / records if records else 0.0, largest
+
+
+def _cluster_lines(scope: str, bucket: Bucket) -> list[str]:
+    records, distinct, ratios, share, largest = cluster_numbers(bucket)
+    lines = [
+        f"CLUSTERS  {scope}  RECORDS  {_n(records)}  DISTINCT MINUTES  {_n(distinct)}",
+    ]
+    for start in range(0, 24, 6):
+        values = "  ".join(f"{r:.1f}" for r in ratios[start : start + 6])
+        lines.append(f"  PER MINUTE {start:02d}-{start + 5:02d}  {values}")
+    lines.append(
+        f"  SHARING A MINUTE WITH {CLUSTER_MIN - 1} OR MORE OTHERS  {share * 100:.1f}%"
+        f"  LARGEST CLUSTERS  {'  '.join(_n(c) for c in largest)}"
+    )
     return lines
 
 
-def render(stats: ActivityStats) -> list[str]:
+def _unknown_names(stats: ActivityStats) -> tuple[list[str], set[str]]:
+    """The unknown product names with counts, for the user's own terminal."""
+    names = _names(stats.products, "product")
+    unknown = sorted(
+        ((k, c) for k, c in stats.products.items() if isinstance(k, tuple) and k[1]),
+        key=lambda kv: (-kv[1], names[kv[0]]),
+    )
+    if not unknown:
+        return [], set()
+    lines = ["", "UNKNOWN PRODUCT NAMES  not for pasting"]
+    printed: set[str] = set()
+    for key, count in unknown[:100]:
+        name = " ".join(key[1].split())[:80]
+        printed.add(name)
+        lines.append(f"  {names[key]}  {name}  {_n(count)}")
+    if len(unknown) > 100:
+        lines.append(f"  {_n(len(unknown) - 100)} more names not shown")
+    return lines, printed
+
+
+def render(stats: ActivityStats) -> tuple[list[str], set[str]]:
+    """(lines, product names printed on purpose)."""
     if not stats.records:
-        return []
+        return [], set()
+    printed: set[str] = set()
     lines = ["", "LABELS  action label of each record"]
     lines += _histogram(stats.labels, "label", stats.records)
     if stats.no_label:
@@ -310,6 +399,9 @@ def render(stats: ActivityStats) -> list[str]:
         lines += _histogram(stats.products, "product", stats.records)
         if stats.no_product:
             lines.append(f"  records without a product  {_n(stats.no_product)}")
+    if stats.show_products:
+        more, printed = _unknown_names(stats)
+        lines += more
     lines += [
         "",
         "DATE SELECTION  date-shaped texts (with a time) in the first content cell",
@@ -337,4 +429,25 @@ def render(stats: ActivityStats) -> list[str]:
         ranked = sorted(stats.by_product.items(), key=lambda kv: -sum(kv[1].hours))
         for key, bucket in ranked[:10]:
             lines += _bucket_lines(f"product {names[key]}", bucket)
-    return lines
+    return lines, printed
+
+
+def duplicate_lines(
+    first: ActivityStats, second: ActivityStats, names: tuple[str, str]
+) -> list[str]:
+    """How many records of two items are equal on time, action label and hashed link."""
+    if not first.keys and not second.keys:
+        return []
+    in_first = sum(c for k, c in first.keys.items() if k in second.keys)
+    in_second = sum(c for k, c in second.keys.items() if k in first.keys)
+    total_first, total_second = sum(first.keys.values()), sum(second.keys.values())
+    one, two = names
+    return [
+        "",
+        f"DUPLICATES  {one} and {two}  equal on time to the second, action label and link",
+        f"  {one} records with a match  {_n(in_first)}",
+        f"  {one} records unique  {_n(total_first - in_first)}",
+        f"  {two} records with a match  {_n(in_second)}",
+        f"  {two} records unique  {_n(total_second - in_second)}",
+        f"  records without a time to the second  {_n(first.no_key)}  {_n(second.no_key)}",
+    ]

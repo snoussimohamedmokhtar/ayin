@@ -32,6 +32,8 @@ NAMES = {
         "drive": "Drive",
         "mail": "Mail",
         "location": "Location History (Timeline)",
+        "profile": "Profile",
+        "account": "Google Account",
     },
     "french": {
         "youtube": "YouTube et YouTube Music",
@@ -44,6 +46,8 @@ NAMES = {
         "drive": "Drive",
         "mail": "Messagerie",
         "location": "Historique des positions",
+        "profile": "Profil",
+        "account": "Compte Google",
     },
 }
 NAMES["upper"] = {k: v.upper() for k, v in NAMES["english"].items()}
@@ -61,6 +65,7 @@ class Truth:
     members: int = 0
     html_only: list[str] = field(default_factory=list)  # item labels the report should list
     days_of_watch: int = 0
+    at_names: int = 0  # member names with an @ sign (the account name sits in them)
     zips: list[Path] = field(default_factory=list)
 
 
@@ -176,6 +181,32 @@ def build(
     put(2, f"{n['location']}/Records.json", '{"locations": [{"latitudeE7": 123456789}]}')
     put(2, "ZZSECRETFOLDER/notes.json", '{"ZZNOTE": "ZZSECRETVALUE"}')
     put(3, f"{n['youtube']}/ZZLATE.txt", "ZZTEXT")
+    profile = {
+        "name": {"givenName": "ZZGiven", "familyName": "ZZFamily", "formattedName": "ZZ Name"},
+        "displayName": "ZZDisplay",
+        "emails": [{"value": "zzuser@example.com", "type": "primary"}],
+        "birthday": {"value": {"year": 1990, "month": 1, "day": 2}},
+        "customfield": "ZZSECRETVALUE",
+    }
+    put(2, f"{n['profile']}/Profile.json", json.dumps(profile))
+    put(
+        2,
+        f"{n['account']}/zzuser@example.com.SubscriberInfo.json",
+        json.dumps(
+            {"email": "zzuser@example.com", "phonenumberfield": "ZZ+216 000", "locale": "fr"}
+        ),
+    )
+    put(2, f"{n['account']}/zzuser@example.com.SubscriberInfo.html", "<html>ZZACCOUNT</html>")
+    put(
+        2,
+        f"{n['account']}/Access Log Activity/Activities.csv",
+        "Activity Timestamp,Activity Type,Product Name,User Agent String,IP Address,extracolumn\n"
+        + "".join(
+            f"{_stamp(START + timedelta(days=i))},login,ZZPRODUCT,ZZAGENT,203.0.113.{i},ZZ\n"
+            for i in range(6)
+        ),
+    )
+    truth.at_names = 2
 
     out_dir.mkdir(parents=True, exist_ok=True)
     for number, members in parts.items():

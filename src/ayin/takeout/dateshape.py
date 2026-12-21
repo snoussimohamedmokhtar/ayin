@@ -177,6 +177,7 @@ class DateShape:
     day: int | None  # calendar day as an ordinal, when it can be known
     minute: int | None = None  # minute of the day as written (24-hour), when there is a time
     offset: int | None = None  # minutes east of UTC when the zone is explicit and unambiguous
+    second: int | None = None  # second of the minute, when the time has seconds
 
 
 def _language_name(languages: frozenset[str]) -> str:
@@ -279,7 +280,10 @@ def _interpret(tokens: list[tuple[str, str]]) -> DateShape | None:
         return None
     minute = _minute_of_day(tokens, marker)
     offset = _zone_offset(tokens, zone)
-    return DateShape(_tidy(" ".join(pattern)), language, zone, clock, order, day, minute, offset)
+    second = _second(tokens) if minute is not None else None
+    return DateShape(
+        _tidy(" ".join(pattern)), language, zone, clock, order, day, minute, offset, second
+    )
 
 
 def _minute_of_day(tokens, marker: str | None) -> int | None:
@@ -295,6 +299,12 @@ def _minute_of_day(tokens, marker: str | None) -> int | None:
     if hour > 23 or minute > 59:
         return None
     return hour * 60 + minute
+
+
+def _second(tokens) -> int | None:
+    found = next((t for k, t in tokens if k == "time"), None)
+    parts = found.split(":") if found else []
+    return int(parts[2]) if len(parts) > 2 and int(parts[2]) < 60 else None
 
 
 def _zone_offset(tokens, zone: str) -> int | None:

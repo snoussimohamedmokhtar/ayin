@@ -292,7 +292,7 @@ def collect_activity(events, container: Path, stats: ActivityStats, max_records:
                     return
                 record = {
                     "label": None, "product": None, "after_b": False, "dates": [],
-                    "seen_content": False, "cell": None,
+                    "seen_content": False, "cell": None, "link": None,
                 }
                 frame["start"] = True
             elif record is not None and record["cell"] is None and "content-cell" in classes:
@@ -302,6 +302,13 @@ def collect_activity(events, container: Path, stats: ActivityStats, max_records:
                 )
                 record["seen_content"] = record["seen_content"] or not caption
                 frame["cell"] = True
+            if (
+                record is not None
+                and record["cell"] == "content"
+                and event[1] == "a"
+                and record["link"] is None
+            ):
+                record["link"] = next((v for n, v in event[2] if n == "href" and v), None)
             stack.append(frame)
         elif kind == "text":
             text = normalise_text(event[1])
@@ -331,6 +338,7 @@ def collect_activity(events, container: Path, stats: ActivityStats, max_records:
                     product=record["product"],
                     dates=record["dates"],
                     has_cell=record["seen_content"],
+                    link=record["link"],
                 )
                 record = None
 
@@ -462,8 +470,8 @@ def render_structure(label: str, s: HtmlStructure) -> tuple[list[str], set[str]]
     for key, stats in s.dates.items():
         lines += ["", *_render_dates(namer, key, stats)]
     lines += ["", f"RECORDS WITHOUT A RECOGNISED DATE  {_n(s.records_without_date)}"]
-    lines += activity.render(s.activity)
-    return lines, namer.printed
+    more, shown = activity.render(s.activity)
+    return [*lines, *more], namer.printed | shown
 
 
 def _counts_text(counter: Counter) -> str:

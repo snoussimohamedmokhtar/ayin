@@ -59,7 +59,10 @@ SUB_PRODUCTS = (
 )
 
 # Only these products have their JSON and CSV members opened to describe their structure.
-INSPECTED = (YOUTUBE, CHROME, MY_ACTIVITY, FIT)
+# Profile and Account are read only for their field names and types, to learn where Takeout
+# holds the account identity.
+IDENTITY = ("Profile", "Account")
+INSPECTED = (YOUTUBE, CHROME, MY_ACTIVITY, FIT, *IDENTITY)
 
 # Words that mark a folder as holding history inside a product (translations included).
 HISTORY_ALIASES = ("history", "historique", "التاريخ", "سجل")

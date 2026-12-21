@@ -49,6 +49,8 @@ from ayin.takeout.htmlstream import HtmlStreamError
 from ayin.takeout.jsonstream import JsonStreamError, iter_records
 
 DEFAULT_MAX_RECORDS = 1_000_000
+# The two items whose records are compared with each other, in the order they are named.
+DUPLICATE_ITEMS = ((products.YOUTUBE, products.HISTORY), (products.MY_ACTIVITY, "YouTube"))
 DEFAULT_MAX_MEMBER_MB = 4000.0
 MAX_LABELS = 2000  # distinct unknown field names before objects are treated as maps
 
@@ -57,6 +59,36 @@ KNOWN_KEYS = frozenset(
     key.casefold()
     for key in (
         "header",
+        # identity: where Takeout names the account (Profile and Google Account items)
+        "name",
+        "givenName",
+        "familyName",
+        "formattedName",
+        "displayName",
+        "emails",
+        "value",
+        "type",
+        "birthday",
+        "gender",
+        "year",
+        "month",
+        "day",
+        "email",
+        "profilePhoto",
+        "primary",
+        "verified",
+        "accountId",
+        "userId",
+        "locale",
+        "language",
+        "phoneNumbers",
+        "nickname",
+        "Timestamp",
+        "Activity Timestamp",
+        "Activity Type",
+        "Product Name",
+        "User Agent String",
+        "IP Address",
         "title",
         "titleUrl",
         "time",
@@ -117,6 +149,8 @@ _VOCABULARY_TEXT = " ".join(
         activity.VOCABULARY_TEXT,
         "history My Activity Search Maps Assistant Play Store",
         "KEYS hidden shown unless collapsed others N the",
+        "IDENTITY file names with an sign NOT FOR PASTING this report shows product names from",
+        "your data",
     ]
 )
 STRICT_VOCABULARY = frozenset(w.lower() for w in re.findall(r"\w+", _VOCABULARY_TEXT)) | VOCABULARY
@@ -208,6 +242,8 @@ class Findings:
     html: dict[tuple[str, str], htmlinspect.HtmlStructure] = field(default_factory=dict)
     html_printed: set[str] = field(default_factory=set)  # names printed on purpose
     local_offset: int | None = None  # minutes east of UTC, for the hours of the day
+    show_products: bool = False
+    at_names: Counter = field(default_factory=Counter)  # product -> file names with an @ sign
     encrypted: int = 0
 
 
@@ -305,6 +341,8 @@ def _inspect_html_member(
     if structure is None:
         structure = findings.html[key] = htmlinspect.HtmlStructure(show_keys=show_keys)
         structure.activity.local_offset = findings.local_offset
+        structure.activity.show_products = findings.show_products
+        structure.activity.track_keys = key in DUPLICATE_ITEMS
     if member.size > max_bytes:
         structure.too_large += 1
         return
@@ -327,8 +365,9 @@ def scan(
     max_records: int = DEFAULT_MAX_RECORDS,
     max_member_mb: float = DEFAULT_MAX_MEMBER_MB,
     local_offset: int | None = None,
+    show_products: bool = False,
 ) -> Findings:
-    findings = Findings(local_offset=local_offset)
+    findings = Findings(local_offset=local_offset, show_products=show_products)
     max_bytes = int(max_member_mb * 1_000_000)
     for export in exports:
         for path in (export.parts[n] for n in sorted(export.parts)):
@@ -344,13 +383,19 @@ def scan(
                     findings.by_product.setdefault(product, Counter())[member.extension] += 1
                     findings.size_by_product[product] += member.size
                     findings.by_item.setdefault((product, item), Counter())[member.extension] += 1
+                    if "@" in member.name:
+                        findings.at_names[product if product in products.IDENTITY else "other"] += 1
                     if member.encrypted:
                         findings.encrypted += 1
                     elif product in products.INSPECTED and member.extension in ("json", "csv"):
                         _inspect_member(
                             findings, archive, member, product, show_keys, max_records, max_bytes
                         )
-                    elif product in products.INSPECTED and member.extension == "html":
+                    elif (
+                        product in products.INSPECTED
+                        and product not in products.IDENTITY
+                        and member.extension == "html"
+                    ):
                         _inspect_html_member(
                             findings,
                             archive,
@@ -409,6 +454,13 @@ def render(findings: Findings, exports: list[Export], unreadable_inputs: int) ->
             f"{_size(findings.size_by_product[product])}"
         )
 
+    lines += [
+        "",
+        "IDENTITY  file names with an @ sign  "
+        + "  ".join(
+            f"{name} {_n(findings.at_names[name])}" for name in (*products.IDENTITY, "other")
+        ),
+    ]
     html_only = sorted(
         _item_label(product, item)
         for (product, item), c in findings.by_item.items()
@@ -427,6 +479,13 @@ def render(findings: Findings, exports: list[Export], unreadable_inputs: int) ->
         text, printed = htmlinspect.render_structure(_item_label(product, item), html)
         findings.html_printed |= printed
         lines += ["", *text]
+    first, second = (findings.html.get(key) for key in DUPLICATE_ITEMS)
+    if first is not None and second is not None:
+        lines += activity.duplicate_lines(
+            first.activity, second.activity, ("YouTube history", "My Activity YouTube")
+        )
+    if findings.show_products:
+        lines.insert(0, "NOT FOR PASTING  this report shows product names from your data")
     return "\n".join(lines)
 
 
@@ -501,6 +560,7 @@ def inspect_takeout(
     max_records: int = DEFAULT_MAX_RECORDS,
     max_member_mb: float = DEFAULT_MAX_MEMBER_MB,
     local_offset: str | None = None,
+    show_products: bool = False,
 ) -> str:
     """The report for the given zips or folders. Raises TakeoutError.
 
@@ -519,6 +579,7 @@ def inspect_takeout(
         max_records=max_records,
         max_member_mb=max_member_mb,
         local_offset=minutes,
+        show_products=show_products,
     )
     output = render(findings, exports, unreadable)
     printed: set[str] = set()

@@ -175,9 +175,9 @@ def test_per_product_hours_for_a_mixed_item(tmp_path):
     assert "HOURS  product Search" in block
     assert "HOURS  product <product 1>" in block
     total = sum(hours(block))
-    parts = sum(
-        sum(hours(block, f"product {name}")) for name in ("Search", "Maps", "Discover", "Ads")
-    ) + sum(hours(block, "product <product 1>"))
+    scopes = re.findall(r"^HOURS  product (.+)$", block, flags=re.M)
+    assert {"Search", "Maps", "Discover", "Ads", "<product 1>"} <= set(scopes)
+    parts = sum(sum(hours(block, f"product {name}")) for name in scopes)
     assert parts == total == 60
 
 
@@ -298,9 +298,9 @@ def test_shape_carries_minute_and_offset():
 def test_conversion_crosses_midnight():
     stats = activity.ActivityStats(local_offset=60)
     shape = date_shape("Mar 20, 2026, 11:30:00 PM UTC")
-    day, hour = stats._local(shape)
+    day, minute = stats._local(shape)
     other = date_shape("Mar 21, 2026, 12:00:00 AM")
-    assert hour == 0
+    assert minute == 30  # 00:30 local
     assert day == other.day
 
 
@@ -342,7 +342,7 @@ def test_guard_refuses_a_leaked_label(tmp_path, monkeypatch):
     real = activity.render
 
     def leaky(stats):
-        return [*real(stats), "  secretlabelword  1  1.0%"]
+        return [*real(stats)[0], "  secretlabelword  1  1.0%"], set()
 
     monkeypatch.setattr(activity, "render", leaky)
     with pytest.raises(TakeoutError) as caught:
