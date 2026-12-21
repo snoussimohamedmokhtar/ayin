@@ -17,9 +17,11 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 
+from ayin import accounts
 from ayin.connectors.profiles.base import BankProfile
 
 PARSER_VERSION = "1"
+BANK_PLATFORM = "bank"
 
 
 @dataclass
@@ -134,8 +136,12 @@ def import_csv(
     csv_path: str | Path,
     profile: BankProfile,
     source: str = "bank_csv",
+    account_id: int | None = None,
 ) -> ImportResult:
     path = Path(csv_path)
+    if account_id is None:
+        account_id = accounts.account_id_for(conn, BANK_PLATFORM)
+        conn.commit()
     raw_rows = list(
         csv.DictReader(
             path.read_text(encoding=profile.encoding).splitlines(),
@@ -174,8 +180,8 @@ def import_csv(
                 INSERT INTO events (
                     ts, tz_offset, ts_utc, ts_precision, source, type,
                     amount_minor, currency, text, metadata,
-                    dedup_key, source_file, source_line, import_batch_id
-                ) VALUES (?, ?, ?, 'day', ?, 'transaction', ?, ?, ?, ?, ?, ?, ?, ?)
+                    dedup_key, source_file, source_line, import_batch_id, account_id
+                ) VALUES (?, ?, ?, 'day', ?, 'transaction', ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     ts,
@@ -190,6 +196,7 @@ def import_csv(
                     path.name,
                     line_number,
                     batch_id,
+                    account_id,
                 ),
             )
             result.inserted += 1

@@ -21,6 +21,21 @@ CREATE TABLE IF NOT EXISTS import_batches (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_import_batches_file
     ON import_batches(file_hash, profile);
 
+-- One row per account of a person on a platform (two Google accounts, two TikToks...).
+-- `label` is chosen by the user. `identity_hash` is a keyed hash of the identity found in
+-- the export (never the identity itself); NULL while not known, always NULL for sources
+-- without an identity (bank files, Windows logs).
+CREATE TABLE IF NOT EXISTS accounts (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    platform        TEXT    NOT NULL,   -- 'tiktok', 'bank', 'windows', ...
+    label           TEXT    NOT NULL UNIQUE,
+    identity_hash   TEXT,
+    created_at      TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_accounts_identity
+    ON accounts(platform, identity_hash) WHERE identity_hash IS NOT NULL;
+
 CREATE TABLE IF NOT EXISTS events (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
 
@@ -61,6 +76,7 @@ CREATE TABLE IF NOT EXISTS events (
     source_file     TEXT    NOT NULL,   -- file path/name the row came from
     source_line     INTEGER,            -- 1-based line number within that file
     import_batch_id INTEGER REFERENCES import_batches(id),
+    account_id      INTEGER NOT NULL REFERENCES accounts(id),
 
     created_at      TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
 
@@ -73,10 +89,11 @@ CREATE INDEX IF NOT EXISTS idx_events_ts_utc ON events(ts_utc);
 CREATE INDEX IF NOT EXISTS idx_events_source ON events(source);
 CREATE INDEX IF NOT EXISTS idx_events_type   ON events(type);
 
--- Dedup is scoped to (source, dedup_key): the key itself is only promised
--- unique within the file/source it was computed from.
+-- Dedup is scoped to (source, account, dedup_key): the key itself is only promised
+-- unique within the file/source it was computed from, and two accounts are separate.
 CREATE UNIQUE INDEX IF NOT EXISTS idx_events_dedup
-    ON events(source, dedup_key);
+    ON events(source, account_id, dedup_key);
+CREATE INDEX IF NOT EXISTS idx_events_account ON events(account_id);
 
 -- --- Ontology: entities and their links to events. ---
 
@@ -155,19 +172,21 @@ CREATE TABLE IF NOT EXISTS insights (
     first_seen      TEXT    NOT NULL,
     last_seen       TEXT    NOT NULL,
     updated_at      TEXT    NOT NULL,   -- content, status or note last changed
-    last_run_id     INTEGER NOT NULL REFERENCES analysis_runs(id)
+    last_run_id     INTEGER NOT NULL REFERENCES analysis_runs(id),
+    account         TEXT                -- account label for a per-account finding, else NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_insights_period ON insights(period_start);
 
--- Evidence as (source, dedup_key): these survive rebuilding the events table,
--- unlike autoincrement event ids. Deliberately no FK to events; join through
--- the unique (source, dedup_key) index when the events are needed.
+-- Evidence as (source, account label, dedup_key): these survive rebuilding the events
+-- table, unlike autoincrement event ids. Deliberately no FK to events; join through the
+-- unique (source, account, dedup_key) index when the events are needed.
 CREATE TABLE IF NOT EXISTS insight_evidence (
     insight_id      INTEGER NOT NULL REFERENCES insights(id) ON DELETE CASCADE,
     source          TEXT    NOT NULL,
+    account         TEXT    NOT NULL DEFAULT '',
     dedup_key       TEXT    NOT NULL,
-    PRIMARY KEY (insight_id, source, dedup_key)
+    PRIMARY KEY (insight_id, source, account, dedup_key)
 );
 
 -- Small key/value facts about this database (e.g. a check value for the social hash key).

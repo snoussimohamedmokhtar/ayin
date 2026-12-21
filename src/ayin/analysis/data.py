@@ -25,6 +25,7 @@ class Txn:
     text: str
     entity: str | None
     category: str
+    account: str = ""  # label of the account the transaction belongs to
 
     @property
     def month(self) -> str:
@@ -41,8 +42,9 @@ def load_transactions(conn: sqlite3.Connection) -> list[Txn]:
     rows = conn.execute(
         f"""
         SELECT e.id, e.source, e.dedup_key, e.ts, e.amount_minor, e.currency, e.text,
-               en.canonical_name AS entity, en.category AS category
+               en.canonical_name AS entity, en.category AS category, a.label AS account
         FROM events e
+        JOIN accounts a ON a.id = e.account_id
         LEFT JOIN event_entities l ON l.rowid = (
             SELECT l2.rowid FROM event_entities l2
             WHERE l2.event_id = e.id AND l2.role IN ({role_placeholders})
@@ -66,6 +68,7 @@ def load_transactions(conn: sqlite3.Connection) -> list[Txn]:
             text=row["text"] or "",
             entity=row["entity"],
             category=row["category"] or UNCATEGORIZED,
+            account=row["account"],
         )
         for row in rows
     ]

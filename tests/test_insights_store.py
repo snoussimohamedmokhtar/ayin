@@ -105,7 +105,7 @@ def test_evidence_is_stored_as_source_and_dedup_key(db_conn, year_txns, findings
 
     assert _anomaly(db_conn).evidence == ((one_off.source, one_off.dedup_key),)
     columns = [r["name"] for r in db_conn.execute("PRAGMA table_info(insight_evidence)")]
-    assert columns == ["insight_id", "source", "dedup_key"]
+    assert columns == ["insight_id", "source", "account", "dedup_key"]
 
 
 def test_rebuilt_database_gives_identical_insights(db_conn, tmp_path, year_txns, findings):

@@ -20,6 +20,7 @@ class SysEvent:
     type: str
     provider: str
     app: str | None
+    account: str = ""  # label of the account the event belongs to
 
     @property
     def day(self) -> date:
@@ -41,9 +42,10 @@ def load_system_events(conn: sqlite3.Connection, source: str = SOURCE) -> list[S
     # link can merge two spellings of one app.
     rows = conn.execute(
         """
-        SELECT e.id, e.source, e.dedup_key, e.ts, e.ts_utc, e.type, e.metadata,
+        SELECT e.id, e.source, e.dedup_key, e.ts, e.ts_utc, e.type, e.metadata, a.label AS account,
                en.canonical_name AS application
         FROM events e
+        JOIN accounts a ON a.id = e.account_id
         LEFT JOIN event_entities l ON l.rowid = (
             SELECT l2.rowid FROM event_entities l2
             WHERE l2.event_id = e.id AND l2.role = 'application'
@@ -69,6 +71,7 @@ def load_system_events(conn: sqlite3.Connection, source: str = SOURCE) -> list[S
                 type=row["type"],
                 provider=metadata.get("provider", ""),
                 app=row["application"] or metadata.get("app"),
+                account=row["account"],
             )
         )
     return events

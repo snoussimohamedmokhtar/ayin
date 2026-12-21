@@ -1,6 +1,7 @@
 import sqlite3
 
 import pytest
+from factories import account_id
 
 from ayin.db import init_schema
 
@@ -10,13 +11,13 @@ def _insert_event(conn, dedup_key: str) -> int:
         """
         INSERT INTO events (
             ts, tz_offset, ts_utc, ts_precision, source, type,
-            amount_minor, currency, dedup_key, source_file
+            amount_minor, currency, dedup_key, source_file, account_id
         ) VALUES (
             '2026-11-21T00:00:00', '+01:00', '2026-11-20T23:00:00Z', 'day',
-            'bank_csv', 'transaction', -1000, 'TND', ?, 'f.csv'
+            'bank_csv', 'transaction', -1000, 'TND', ?, 'f.csv', ?
         )
         """,
-        (dedup_key,),
+        (dedup_key, account_id(conn, "bank")),
     )
     return cur.lastrowid
 
@@ -54,12 +55,13 @@ def test_events_amount_requires_currency(db_conn):
             """
             INSERT INTO events (
                 ts, tz_offset, ts_utc, ts_precision, source, type,
-                amount_minor, currency, dedup_key, source_file
+                amount_minor, currency, dedup_key, source_file, account_id
             ) VALUES (
                 '2026-11-21T00:00:00', '+01:00', '2026-11-20T23:00:00Z', 'day',
-                'bank_csv', 'transaction', 1000, NULL, 'k1', 'f.csv'
+                'bank_csv', 'transaction', 1000, NULL, 'k1', 'f.csv', ?
             )
-            """
+            """,
+            (account_id(db_conn, "bank"),),
         )
 
 

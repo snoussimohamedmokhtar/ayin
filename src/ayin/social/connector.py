@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
+from ayin import accounts
 from ayin.jsonfile import DEFAULT_MAX_ENTRIES, DEFAULT_MAX_MB, JsonFileError, load_single_json
 from ayin.social import SOURCE, calibrate
 from ayin.social import stats as social_stats
@@ -73,6 +74,8 @@ class ImportResult:
     problems: list[str] = field(default_factory=list)  # whole-import refusals (dry run lists all)
     summaries: list[social_stats.StreamStats] = field(default_factory=list)  # dry run only
     dry_run: bool = False
+    account: str | None = None  # the label the export went into
+    own_account_messages: int = 0  # DMs whose partner is one of the person's own accounts
 
 
 @dataclass
@@ -88,6 +91,8 @@ class _Raw:
     value: int | None = None
     enums: dict[str, str] = field(default_factory=dict)
     epoch: float | None = None  # only read for calibration; never stored
+    sender: str | None = None  # normalised name of a received message's sender; memory only
+    partner_name: str | None = None  # the one other party of the conversation; memory only
 
 
 class _Problem(Exception):
@@ -187,8 +192,11 @@ def _extract(
                     empty[stream.direction_field] += 1
                     raw.direction = "unknown"
                 elif isinstance(sender, str):
-                    same = normalize_name(sender) == username
+                    name = normalize_name(sender)
+                    same = name == username
                     raw.direction = "sent" if same else "received"
+                    if not same and name:
+                        raw.sender = name
                 else:
                     raise _Problem(f"field '{stream.direction_field}': must be text")
             if stream.value_field:
@@ -324,34 +332,68 @@ def _batch_id(conn: sqlite3.Connection, platform: str, name: str, digest: str, r
     ).lastrowid
 
 
+def _assign_partners(raws: list[_Raw]) -> None:
+    """In a conversation with exactly one other sender, that sender is the partner.
+
+    Groups with several senders have no single partner. Names stay in memory.
+    """
+    senders: dict[str | None, set[str]] = {}
+    for raw in raws:
+        if raw.sender:
+            senders.setdefault(raw.group_key, set()).add(raw.sender)
+    for raw in raws:
+        found = senders.get(raw.group_key, set())
+        single = raw.group_key is not None and len(found) == 1
+        raw.partner_name = next(iter(found)) if single else None
+
+
+def _keyed(
+    mapping: SocialMapping, stream: Stream, raws: list[_Raw], hasher: Hasher
+) -> list[tuple[_Raw, str, dict[str, str]]]:
+    """(record, dedup key, hashes to store) for every record, in order."""
+    prefix = f"{mapping.platform}|{stream.name}|"
+    seen: Counter[tuple[str, str]] = Counter()
+    keyed = []
+    for raw in raws:
+        identity, hashes = _identity(stream, raw, hasher)
+        seen[(raw.time_text, identity)] += 1
+        count = seen[(raw.time_text, identity)]
+        keyed.append((raw, f"{prefix}{raw.time_text}|{identity}|{count}", hashes))
+    return keyed
+
+
 def _upsert_stream(
     conn: sqlite3.Connection,
     mapping: SocialMapping,
     stream: Stream,
-    raws: list[_Raw],
+    keyed: list[tuple[_Raw, str, dict[str, str]]],
     hasher: Hasher,
     local_offset: str,
     batch_id: int,
     file_name: str,
     result: StreamResult,
+    account_id: int,
 ) -> None:
     local_tz = parse_offset(local_offset)
     prefix = f"{mapping.platform}|{stream.name}|"
     existing = {
-        row["dedup_key"]: (row["ts"], row["tz_offset"], row["ts_utc"])
+        row["dedup_key"]: (row["ts"], row["tz_offset"], row["ts_utc"], row["partner"])
         for row in conn.execute(
-            "SELECT dedup_key, ts, tz_offset, ts_utc FROM events"
-            " WHERE source = ? AND substr(dedup_key, 1, ?) = ?",
-            (SOURCE, len(prefix), prefix),
+            "SELECT dedup_key, ts, tz_offset, ts_utc, json_extract(metadata, '$.partner')"
+            " AS partner FROM events"
+            " WHERE source = ? AND account_id = ? AND substr(dedup_key, 1, ?) = ?",
+            (SOURCE, account_id, len(prefix), prefix),
         )
     }
-    seen: Counter[tuple[str, str]] = Counter()
     inserts: list[tuple] = []
     updates: list[tuple] = []
-    for raw in raws:
-        identity, hashes = _identity(stream, raw, hasher)
-        seen[(raw.time_text, identity)] += 1
-        key = f"{prefix}{raw.time_text}|{identity}|{seen[(raw.time_text, identity)]}"
+    partner_updates: list[tuple] = []
+    for raw, key, hashes in keyed:
+        partner = (
+            hasher.digest(_account_kind(mapping.platform), raw.partner_name)
+            if raw.partner_name
+            else None
+        )
         local = raw.moment_utc.astimezone(local_tz)
         times = (
             local.replace(tzinfo=None).isoformat(timespec="seconds"),
@@ -359,16 +401,25 @@ def _upsert_stream(
             raw.moment_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
         )
         if key in existing:
-            if existing[key] == times:
-                result.unchanged += 1
-            else:
-                updates.append((*times, batch_id, SOURCE, key))
+            old = existing[key]
+            changed = False
+            if old[:3] != times:
+                updates.append((*times, batch_id, SOURCE, account_id, key))
+                changed = True
+            if partner is not None and old[3] != partner:
+                partner_updates.append((partner, SOURCE, account_id, key))
+                changed = True
+            if changed:
                 result.updated += 1
+            else:
+                result.unchanged += 1
             continue
-        existing[key] = times
+        existing[key] = (*times, partner)
         metadata = {"platform": mapping.platform, "stream": stream.name, **hashes}
         if raw.direction:
             metadata["direction"] = raw.direction
+        if partner is not None:
+            metadata["partner"] = partner
         if raw.enums:
             metadata["enum"] = dict(sorted(raw.enums.items()))
         inserts.append(
@@ -383,22 +434,34 @@ def _upsert_stream(
                 file_name,
                 raw.index,
                 batch_id,
+                account_id,
             )
         )
         result.inserted += 1
     conn.executemany(
         """
         INSERT INTO events (ts, tz_offset, ts_utc, ts_precision, source, type, value, unit,
-                            metadata, dedup_key, source_file, source_line, import_batch_id)
-        VALUES (?, ?, ?, 'second', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            metadata, dedup_key, source_file, source_line, import_batch_id,
+                            account_id)
+        VALUES (?, ?, ?, 'second', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         inserts,
     )
     conn.executemany(
         "UPDATE events SET ts = ?, tz_offset = ?, ts_utc = ?, import_batch_id = ?"
-        " WHERE source = ? AND dedup_key = ?",
+        " WHERE source = ? AND account_id = ? AND dedup_key = ?",
         updates,
     )
+    conn.executemany(
+        "UPDATE events SET metadata = json_set(metadata, '$.partner', ?)"
+        " WHERE source = ? AND account_id = ? AND dedup_key = ?",
+        partner_updates,
+    )
+
+
+def _account_kind(platform: str) -> str:
+    """The hash domain of account identities, and of DM partners (to recognise own accounts)."""
+    return f"account:{platform}"
 
 
 def import_social(
@@ -410,8 +473,14 @@ def import_social(
     max_entries: int = DEFAULT_MAX_ENTRIES,
     username_override: str | None = None,
     dry_run: bool = False,
+    account: str | None = None,
+    accept_new_identity: bool = False,
 ) -> ImportResult:
     """Import one export atomically. Raises SocialImportError (nothing is changed).
+
+    `account` is the label the export goes to (created if new; optional when the platform has
+    exactly one account). The export's account identity, a keyed hash of its profile user name,
+    must match the one stored for that label.
 
     With `dry_run` everything is validated and every problem is collected into the result;
     nothing is written, the database is not needed and the secret key is not created.
@@ -427,7 +496,14 @@ def import_social(
         username, reason = _username(root, mapping, problems)
         if username is None and reason:
             fallback = normalize_name(username_override) if username_override else ""
-            if fallback:
+            if fallback and conn is not None and not dry_run and (
+                len(accounts.list_accounts(conn, mapping.platform)) > 1
+            ):
+                problems.append(
+                    f"the profile user name could not be found ({reason}), and the username "
+                    "in settings.toml cannot tell which of several accounts this export is from"
+                )
+            elif fallback:
                 username = fallback
                 result.notes.append(
                     f"profile user name not found in the export ({reason}); "
@@ -448,6 +524,7 @@ def import_social(
             problems.append(str(exc))
             continue
         raws, errors, empty = _extract(stream, selection.node, mapping, username or "")
+        _assign_partners(raws)
         problems.extend(_enum_problems(stream, raws))
         stream_result = StreamResult(
             stream.name,
@@ -469,7 +546,10 @@ def import_social(
     if dry_run:
         result.summaries = _summaries(mapping, extracted, local_offset)
     else:
-        _write(conn, path, data, mapping, extracted, local_offset)
+        _write(
+            conn, path, data, mapping, extracted, local_offset, result, username, account,
+            accept_new_identity,
+        )
         _add_warnings(result, extracted)
     if not problems:
         _calibrate(result, mapping, extracted)
@@ -506,10 +586,30 @@ def _write(
     mapping: SocialMapping,
     extracted: list[tuple[Stream, list[_Raw], StreamResult]],
     local_offset: str,
+    result: ImportResult,
+    username: str | None,
+    account_label: str | None,
+    accept_new_identity: bool,
 ) -> None:
     try:
         with conn:
             hasher = open_hasher(conn)
+            account = accounts.choose(conn, mapping.platform, account_label)
+            identity = (
+                hasher.digest(_account_kind(mapping.platform), username) if username else None
+            )
+            decision = accounts.judge_identity(conn, account, identity)
+            keyed = [
+                (stream, _keyed(mapping, stream, raws, hasher)) for stream, raws, _ in extracted
+            ]
+            if decision.check_overlap and not accept_new_identity:
+                _require_overlap(conn, account, [k for _, items in keyed for _, k, _ in items])
+            if decision.fill and identity is not None:
+                accounts.store_identity(conn, account, identity)
+                result.notes.append("the account identity was stored for this label")
+            elif decision.note:
+                result.notes.append(decision.note)
+            result.account = account.label
             batch = _batch_id(
                 conn,
                 mapping.platform,
@@ -517,20 +617,50 @@ def _write(
                 hashlib.sha256(data).hexdigest(),
                 sum(len(raws) for _, raws, _ in extracted),
             )
-            for stream, raws, stream_result in extracted:
+            for (stream, items), (_, _, stream_result) in zip(keyed, extracted, strict=True):
                 _upsert_stream(
-                    conn,
-                    mapping,
-                    stream,
-                    raws,
-                    hasher,
-                    local_offset,
-                    batch,
-                    path.name,
-                    stream_result,
+                    conn, mapping, stream, items, hasher, local_offset, batch, path.name,
+                    stream_result, account.id,
                 )
+            result.own_account_messages = _count_own_messages(conn, mapping.platform, account.id)
     except SecretError as exc:
         raise SocialImportError(str(exc)) from None
+    except accounts.AccountError as exc:
+        raise SocialImportError(str(exc)) from None
+
+
+def _count_own_messages(conn: sqlite3.Connection, platform: str, account_id: int) -> int:
+    """Stored direct messages of this account whose partner is one of the person's accounts."""
+    own = [a.identity_hash for a in accounts.list_accounts(conn, platform) if a.identity_hash]
+    if not own:
+        return 0
+    marks = ", ".join("?" * len(own))
+    return conn.execute(
+        f"SELECT COUNT(*) FROM events WHERE source = ? AND account_id = ?"
+        f" AND json_extract(metadata, '$.partner') IN ({marks})",
+        (SOURCE, account_id, *own),
+    ).fetchone()[0]
+
+
+def _require_overlap(
+    conn: sqlite3.Connection, account: accounts.Account, keys: list[str]
+) -> None:
+    """An account with events but no stored identity takes a first identity only from an export
+    that shares records with those events: otherwise it may be another account's export."""
+    wanted = set(keys)
+    stored = 0
+    for row in conn.execute(
+        "SELECT dedup_key FROM events WHERE source = ? AND account_id = ?", (SOURCE, account.id)
+    ):
+        stored += 1
+        if row[0] in wanted:
+            return
+    raise SocialImportError(
+        f"none of the {len(wanted)} records in this export match the {stored} events already "
+        f"stored for this label, which has no account identity yet, so it may be another "
+        "account's export. Nothing was imported. If it really is this account, run again with "
+        "--accept-new-identity"
+    )
 
 
 def _add_warnings(

@@ -75,7 +75,9 @@ def test_text_and_text_fields_are_null_and_metadata_is_hashes_only(imported, db_
     dm = json.loads(
         db_conn.execute("SELECT metadata FROM events WHERE type = 'dm_sent' LIMIT 1").fetchone()[0]
     )
-    assert set(dm) == {"platform", "stream", "conversation", "direction"}
+    # `partner`: keyed hash of the one other party of a one-to-one conversation
+    assert set(dm) == {"platform", "stream", "conversation", "direction", "partner"}
+    assert len(dm["partner"]) == 32
     off = json.loads(
         db_conn.execute("SELECT metadata FROM events WHERE type = 'off_tiktok' LIMIT 1").fetchone()[
             0

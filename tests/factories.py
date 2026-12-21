@@ -7,6 +7,17 @@ from ayin.analysis.system.data import SysEvent
 _ids = itertools.count(1)
 
 
+def account_id(conn, platform: str = "test") -> int:
+    """The id of a test account (created on first use) for hand-written event inserts."""
+    conn.execute(
+        "INSERT OR IGNORE INTO accounts (platform, label) VALUES (?, ?)",
+        (platform, f"{platform}-main"),
+    )
+    return conn.execute(
+        "SELECT id FROM accounts WHERE label = ?", (f"{platform}-main",)
+    ).fetchone()[0]
+
+
 def assert_money_is_int(numbers) -> None:
     """Every value under a key ending in '_minor' (at any depth) must be an int."""
     if isinstance(numbers, dict):

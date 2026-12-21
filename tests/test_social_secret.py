@@ -1,4 +1,5 @@
 import pytest
+from factories import account_id
 
 from ayin import config
 from ayin.social.secret import KEY_BYTES, Hasher, SecretError, open_hasher
@@ -11,8 +12,9 @@ def key_path():
 def add_social_event(conn):
     conn.execute(
         "INSERT INTO events (ts, tz_offset, ts_utc, ts_precision, source, type, dedup_key,"
-        " source_file) VALUES ('2026-01-01T00:00:00', '+01:00', '2025-12-31T23:00:00Z', 'second',"
-        " 'social', 'view', 'k', 'f')"
+        " source_file, account_id) VALUES ('2026-01-01T00:00:00', '+01:00',"
+        " '2025-12-31T23:00:00Z', 'second', 'social', 'view', 'k', 'f', ?)",
+        (account_id(conn, "tiktok"),),
     )
     conn.commit()
 

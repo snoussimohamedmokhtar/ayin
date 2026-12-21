@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from cli_helpers import SAMPLES, ok
+from factories import account_id
 
 from ayin.social.stats import collect_gaps, render_gaps
 
@@ -11,13 +12,15 @@ def add(conn, stream, moments, platform="tiktok"):
     for i, moment in enumerate(moments):
         conn.execute(
             "INSERT INTO events (ts, tz_offset, ts_utc, ts_precision, source, type, dedup_key,"
-            " source_file, metadata) VALUES (?, '+00:00', ?, 'second', 'social', ?, ?, 'f', ?)",
+            " source_file, metadata, account_id) VALUES"
+            " (?, '+00:00', ?, 'second', 'social', ?, ?, 'f', ?, ?)",
             (
                 moment.strftime("%Y-%m-%dT%H:%M:%S"),
                 moment.strftime("%Y-%m-%dT%H:%M:%SZ"),
                 stream,
                 f"{stream}{i}{moment}",
                 json.dumps({"platform": platform, "stream": stream}),
+                account_id(conn, platform),
             ),
         )
     conn.commit()

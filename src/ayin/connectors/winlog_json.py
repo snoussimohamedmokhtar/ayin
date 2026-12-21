@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from ayin import accounts
 from ayin.connectors.winlog_mapping import LOGS, WinlogMapping
 
 PARSER_VERSION = "1"
@@ -29,6 +30,7 @@ PROFILE_NAME = "winlog_json"
 FORMAT = "ayin-winlog"
 VERSION = 1
 SOURCE = "winlog"
+PLATFORM = "windows"
 # What the export script writes by default, and the one opt-in extra field.
 DEFAULT_FIELDS = ("time", "log", "record_id", "provider", "event_id", "level", "app")
 MESSAGE_FIELD = "message"
@@ -211,6 +213,7 @@ def import_winlog(
     path: str | Path,
     mapping: WinlogMapping | None = None,
     source: str = SOURCE,
+    account_id: int | None = None,
 ) -> WinlogImportResult:
     path = Path(path)
     mapping = mapping or WinlogMapping.from_config()
@@ -226,6 +229,8 @@ def import_winlog(
 
     result = WinlogImportResult()
     with conn:
+        if account_id is None:
+            account_id = accounts.account_id_for(conn, PLATFORM)
         batch_id = _batch_id(conn, source, path, hashlib.sha256(data).hexdigest(), len(lines) - 1)
         for number, line in enumerate(lines[1:], start=2):
             if not line.strip():
@@ -235,7 +240,7 @@ def import_winlog(
             except _RecordProblem as problem:
                 result.errors.append(RecordError(number, str(problem)))
                 continue
-            if _insert(conn, record, mapping, source, path.name, number, batch_id):
+            if _insert(conn, record, mapping, source, path.name, number, batch_id, account_id):
                 result.inserted += 1
             else:
                 result.duplicates += 1
@@ -266,6 +271,7 @@ def _insert(
     file_name: str,
     line: int,
     batch_id: int,
+    account_id: int,
 ) -> bool:
     metadata = {
         "log": record.log,
@@ -280,8 +286,8 @@ def _insert(
             """
             INSERT INTO events (
                 ts, tz_offset, ts_utc, ts_precision, source, type, text, metadata,
-                dedup_key, source_file, source_line, import_batch_id
-            ) VALUES (?, ?, ?, 'second', ?, ?, ?, ?, ?, ?, ?, ?)
+                dedup_key, source_file, source_line, import_batch_id, account_id
+            ) VALUES (?, ?, ?, 'second', ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 record.time.replace(tzinfo=None).isoformat(timespec="seconds"),
@@ -295,6 +301,7 @@ def _insert(
                 file_name,
                 line,
                 batch_id,
+                account_id,
             ),
         )
     except sqlite3.IntegrityError:

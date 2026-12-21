@@ -6,6 +6,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
+from ayin.accounts import list_accounts
 from ayin.social import SOURCE
 
 
@@ -20,6 +21,9 @@ class SocialEvent:
     content: str | None  # keyed hash of the link, if any
     conversation: str | None
     direction: str | None  # sent / received / unknown (dm only)
+    account: str = ""  # label of the account the event belongs to
+    platform: str = ""
+    own_dm: bool = False  # a DM whose other party is one of the person's own accounts
 
     @property
     def source(self) -> str:
@@ -38,16 +42,22 @@ class SocialEvent:
 def load_social_events(conn: sqlite3.Connection) -> list[SocialEvent]:
     rows = conn.execute(
         """
-        SELECT id, dedup_key, type, ts, ts_utc,
-               json_extract(metadata, '$.stream') AS stream,
-               json_extract(metadata, '$.content') AS content,
-               json_extract(metadata, '$.conversation') AS conversation,
-               json_extract(metadata, '$.direction') AS direction
-        FROM events WHERE source = ?
-        ORDER BY ts_utc, dedup_key
+        SELECT e.id, e.dedup_key, e.type, e.ts, e.ts_utc, a.label AS account,
+               a.platform AS platform,
+               json_extract(e.metadata, '$.stream') AS stream,
+               json_extract(e.metadata, '$.content') AS content,
+               json_extract(e.metadata, '$.conversation') AS conversation,
+               json_extract(e.metadata, '$.direction') AS direction,
+               json_extract(e.metadata, '$.partner') AS partner
+        FROM events e JOIN accounts a ON a.id = e.account_id
+        WHERE e.source = ?
+        ORDER BY e.ts_utc, e.dedup_key
         """,
         (SOURCE,),
-    )
+    ).fetchall()
+    own = {
+        (a.platform, a.identity_hash) for a in list_accounts(conn) if a.identity_hash is not None
+    }
     return [
         SocialEvent(
             event_id=row["id"],
@@ -59,6 +69,9 @@ def load_social_events(conn: sqlite3.Connection) -> list[SocialEvent]:
             content=row["content"],
             conversation=row["conversation"],
             direction=row["direction"],
+            account=row["account"],
+            platform=row["platform"],
+            own_dm=row["partner"] is not None and (row["platform"], row["partner"]) in own,
         )
         for row in rows
     ]
